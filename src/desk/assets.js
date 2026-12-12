@@ -1,3 +1,5 @@
+import { stampMark } from "../mark.js";
+
 // All props are built in desk units (10 cm). Keep the CRT, drive and mug
 // in their original local coordinates so the input rig can use the same anchors.
 export function createDeskAssets({
@@ -111,11 +113,10 @@ export function createDeskAssets({
     return mount(parent,geo,mat);
   }
 
-  // The same little red eye is stamped on the chassis, cup and disk.
+  // The same little red @ is stamped on the chassis, cup and disk.
   function mark(ctx,x,y,u) {
-    ctx.fillStyle='#dc281b';
-    ['001111100','011111110','111000111','111010111','111000111','011111110','001111100']
-      .forEach((row,j)=>[...row].forEach((p,i)=>{if(p==='1')ctx.fillRect(x+i*u,y+j*u,u,u)}));
+    const unit=Math.floor(u*7/16);
+    stampMark(ctx,x+Math.round((9*u-17*unit)/2),y+Math.round((7*u-16*unit)/2),unit);
   }
 
   function computer(pc) {
@@ -257,7 +258,7 @@ export function createDeskAssets({
     for(const [y,r,t] of [[.147,.412,.023],[.188,.413,.009],[.931,.43,.014]]) {
       turn(mug,vermilion,[[r,y],[r,y+t]]);
     }
-    const stamp=texture(256,192,c=>mark(c,11,5,26));
+    const stamp=texture(256,192,c=>stampMark(c,26,0,12));
     // Wrap the stamp onto the curve instead of floating a flat decal in front.
     const logo=mount(mug,new Cylinder(.424,.417,.282,28,1,true,pi-.75,.92),
       new Basic({map:stamp,alphaTest:.45}),0,.566,0);
@@ -377,6 +378,21 @@ export function createDeskAssets({
     const fade=c.createRadialGradient(w*.45,h*.7,70,w*.45,h*.7,394);
     fade.addColorStop(0,'#13141270');fade.addColorStop(1,'#131412ff');
     c.fillStyle=fade;c.fillRect(0,0,w,h);
+  }
+
+  function portrait(frame, print) {
+    // A slim bevel around a landscape print, with a folding easel at the back.
+    block(frame,rubber,1.84,1.46,.11,0,0,0,.04,true);
+    block(frame,ivory,1.79,1.41,.052,0,0,.054,.023);
+    for(const side of [-1,1]){
+      block(frame,graphite,.05,1.37,.04,side*.85,0,.086,.009,true);
+      block(frame,graphite,1.65,.05,.04,0,side*.66,.086,.009,true);
+    }
+    block(frame,graphite,.4,.94,.055,0,-.21,-.29,.018,true).rotation.x=.51;
+    batch(frame);
+    const photo=mount(frame,new Plane(1.65,1.27),print,0,0,.083);
+    for(const part of frame.children)part.userData.kind="portrait";
+    return photo;
   }
 
   function desk(scene, mat) {
@@ -549,17 +565,49 @@ export function createDeskAssets({
     };
   }
 
-  function keyCase(board) {
+  function keyCase(board,white) {
     block(board,graphite,4.698,.024,1.621,0,.098,0,.011);
-    block(board,putty,4.714,.089,1.627,0,.07,0,.043);
-    block(board,ivory,4.704,.108,1.628,0,.181,0,.043);
+    block(board,white,4.714,.089,1.627,0,.07,0,.043);
+    block(board,white,4.704,.108,1.628,0,.181,0,.043);
+    // The left edge faces positive X. Fold the tape down from the slot
+    // and compensate for the keyboard tilt where the loop rests on the desk.
+    const strapZ=.54;
+    block(board,rubber,.14,.095,.36,2.36,.145,strapZ,.022);
+    const tape=texture(640,160,(ctx,w,h)=>{
+      ctx.fillStyle="#ffcc12";
+      ctx.fillRect(0,0,w,h);
+      ctx.fillStyle="rgba(0,0,0,.15)";
+      for(let x=0;x<w;x+=5)ctx.fillRect(x,0,2,h);
+      ctx.fillStyle="#101210";
+      ctx.font="900 112px Arial, sans-serif";
+      ctx.textAlign="center";
+      ctx.fillText("TAKE CONTROL",286,120,524);
+      ctx.lineWidth=5;
+      ctx.strokeRect(561,15,52,130);
+      ctx.beginPath();
+      ctx.moveTo(561,15);ctx.lineTo(613,145);
+      ctx.moveTo(561,145);ctx.lineTo(613,15);
+      ctx.stroke();
+    });
+    const strip=new Plane(1,1,32,1);
+    const {position,uv}=strip.attributes;
+    for(let i=0;i<position.count;i++){
+      const t=1-uv.getX(i),z=strapZ-.20*t+(uv.getY(i)-.5)*.32;
+      const y=.035-.05*z+.13*(1-t)**4+.042*Math.sin(pi*t);
+      position.setXYZ(i,1.22*t,y,z);
+    }
+    strip.computeVertexNormals();
+    const strap=mount(board,strip,new Basic({map:tape}),2.395,0,0,true);
+    strap.userData.kind="strap";
+    mount(board,strip,rubber,2.395,-.013,0);
     for(const x of [-2.269,2.269]) {
       repeat(board,graphite,new Box(.038,.012,.014),12,
         (m,i)=>m.makeTranslation(x,.234,-.61+i*.051));
     }
     block(board,graphite,.056,.012,.21,-2.27,.235,.421,.005);
     block(board,vermilion,.029,.012,.072,-2.27,.241,.472,.005);
+    return strap;
   }
 
-  return {computer, lamp, cup, disk, desk, bookshelf, cuffMaterial, steam, keyCase};
+  return {computer, lamp, cup, disk, desk, portrait, bookshelf, cuffMaterial, steam, keyCase};
 }

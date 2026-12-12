@@ -508,7 +508,7 @@ export function createHands(parent,caps,cuffMaterial,{
       return {palm,turn,lift,pad,angles,point};
     }
 
-    function draw(mix,mouse,pads,rolling,cup,frame,disk,cover) {
+    function draw(mix,mouse,pads,rolling,cup,frame,disk,cover,idlePose,gift) {
       // Frame 0 is free input, 1–3 reaches around the mug, 3–6 holds it.
       const reach=smooth(frame/3), air=Math.sin(pi*reach);
       const transition=4*mix*(1-mix)*(1-reach);
@@ -523,6 +523,7 @@ export function createHands(parent,caps,cuffMaterial,{
       const center=mouse.clone().add(v(-.1,.6+rolling*.018,-.24))
         .lerp(v(home+offset[0],3.34+offset[1],4.48+offset[2]),mix);
       center.y+=.44*transition;
+      if(idlePose) center.y+=.055*idlePose.stretch;
       center.z-=.162*transition;
       // The wrist never holds perfectly still while the fingers type.
       center.y+=mix*.005*Math.sin(clock*1.1+sign);
@@ -539,6 +540,13 @@ export function createHands(parent,caps,cuffMaterial,{
       if(grip){
         rotation.slerp(grip.turn,disk.reach);
         center.lerp(grip.palm,disk.reach).add(grip.lift);
+      }
+      // Lift over the keycaps, then settle the index pad on the fabric.
+      const touch=gift?smooth(gift.phase):0;
+      const arch=.50*Math.sin(pi*touch);
+      if(touch){
+        center.lerp(gift.point.clone().add(v(.36,.77,-.95)),touch);
+        center.y+=arch;
       }
       const forward=Z.clone().applyQuaternion(rotation);
       const inverse=rotation.clone().invert();
@@ -562,6 +570,10 @@ export function createHands(parent,caps,cuffMaterial,{
         const idle=resting*mix*(1-reach);
         const contact=v().fromArray(pads[i]).add(mouse).lerp(v().fromArray(key),mix);
         if(!thumb && idle>0) {
+          if(idlePose) {
+            contact.y+=idle*idlePose.lift[i];
+            contact.x+=idle*idlePose.stretch*(i-1.5)*.032;
+          }
           // Fingers that are not pressing hover in a cascade: the little
           // finger lifts and tucks the most. Each drifts on its own rhythm.
           const drift=(1+Math.sin(clock*[1.9,1.4,2.3,1.7][i]+i*2.1+sign))*.0025;
@@ -601,6 +613,11 @@ export function createHands(parent,caps,cuffMaterial,{
           normal.lerp(pad.normal,disk.reach).normalize();
           follow+=(.62-follow)*disk.reach;
         }
+        if(touch){
+          const offset=[[0,0,0],[.31,.14,-.20],[.57,.15,-.32],[.77,.14,-.45],[-.17,.25,-.68]][i];
+          contact.lerp(gift.point.clone().add(v(...offset)),touch);
+          contact.y+=arch;
+        }
         const free=1-(disk?.reach??0);
         // A finger pressing a key must get there; a hovering one may fall
         // short. On the mouse and the mug the palm already rests where it
@@ -611,7 +628,7 @@ export function createHands(parent,caps,cuffMaterial,{
           joint:2,weight:.6*(1-mix)*(1-reach),point:v()}:null;
         goals.push({contact,normal:normal.applyQuaternion(inverse),follow,guide,
           carried:thumb?carried:null,hold:thumb?resting*mix*(1-reach)*free:0,
-          weight:(1-idle)*(thumb?.35:1)*mix*(1-reach)*free});
+          weight:i===0&&touch?touch:(1-idle)*(thumb?.35:1)*mix*(1-reach)*free});
       }
       // Solve each pad sphere onto its contact, then let the true lowest
       // point of the skin settle exactly on it. If a touching finger still
@@ -678,7 +695,7 @@ export function createHands(parent,caps,cuffMaterial,{
     for(const f of rig.fingers)f.rest=1;
     const previousPads=new Float64Array(15);
     const result={rig,mesh:body,transfer:1,
-      update(active,dt,onMouse,mouse,motion,mug,frame,disk,cover) {
+      update(active,dt,onMouse,mouse,motion,mug,frame,disk,cover,idlePose,gift) {
         let moving=moveTyping(rig,active,dt);
         clock+=dt;
         const ease=1-Math.exp(-dt*(active.some(Boolean)?26:9));
@@ -705,7 +722,7 @@ export function createHands(parent,caps,cuffMaterial,{
           }
         }
         if(moving||gripChanged||lastMix!==travel||frame>0||lastFrame>0) {
-          draw(result.transfer,mouse,motion.pads,motion.rolling,mug,frame,disk,cover);
+          draw(result.transfer,mouse,motion.pads,motion.rolling,mug,frame,disk,cover,idlePose,gift);
         }
         lastMix=travel;
         lastFrame=frame;

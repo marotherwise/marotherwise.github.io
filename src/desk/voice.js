@@ -1,4 +1,4 @@
-import { timings } from "../../assets/audio/timings.js?v=1212v";
+import { timings } from "../../assets/audio/timings.js?v=1215g";
 
 
 // The listener and mouth move together. Keep the direct path centered and
@@ -58,7 +58,7 @@ export function createDeskVoice(ctx,master) {
   function load(key){
     if(!cache.has(key)){
       const url=new URL("../../assets/audio/"+key+".mp3",import.meta.url);
-      url.search=key==="en-idle"?"?v=1212v":key.startsWith("en-")?"?v=1212r":"?v=1212s";
+      url.search=(key.endsWith("-notes") || key.endsWith("-contact"))?"?v=1215g":key.startsWith("ar-")?"?v=1215e":key==="en-corny"?"?v=1214m":key==="en-idle"?"?v=1212v":key.startsWith("en-")?"?v=1212r":"?v=1212s";
       const buffer=fetch(url).then(r=>{
         if(!r.ok)throw Error("Missing voice clip "+key);
         return r.arrayBuffer();
@@ -72,30 +72,21 @@ export function createDeskVoice(ctx,master) {
     return cache.get(key);
   }
 
-  // Count only quiet time at the desk. Pausing the tab never builds up
-  // a backlog, and speech has priority even while a sample is decoding.
-  let gesture=null;
-  let cough=null, lastTick=ctx.currentTime, quiet=0;
+  let gesture=null, cough=null;
   const sounds=["cough-0","cough-1","throat-clear"];
-  let remaining=12+Math.random()*13, variant=Math.floor(Math.random()*sounds.length);
-  function ambient(available){
-    const now=ctx.currentTime, dt=Math.min(.25,now-lastTick);
-    lastTick=now;
-    if(!available||current){
-      quiet=0;
-      if(gesture&&gesture.cancel==null)gesture.cancel=now;
-      const old=cough;
-      cough=null;
-      if(old?.source){
-        old.gain.gain.setTargetAtTime(0,now,.008);
-        old.source.stop(now+.045);
-      }
-      return;
+  let variant=Math.floor(Math.random()*sounds.length);
+  function cancelCough(){
+    const now=ctx.currentTime;
+    if(gesture && gesture.cancel==null)gesture.cancel=now;
+    const old=cough;
+    cough=null;
+    if(old?.source){
+      old.gain.gain.setTargetAtTime(0,now,.008);
+      old.source.stop(now+.045);
     }
-    quiet+=dt;
-    remaining-=dt;
-    if(quiet<4||remaining>0||cough)return;
-    remaining=22+Math.random()*23;
+  }
+  function startCough(){
+    if(current || cough || gesture)return;
     const token=cough={};
     // Choose a different recorded take without changing the clone's pitch.
     variant=(variant+1+Math.floor(Math.random()*(sounds.length-1)))%sounds.length;
@@ -152,13 +143,12 @@ export function createDeskVoice(ctx,master) {
       line.source.stop(now+.032);
     }
   }
-  function play(lang,id){
-    ambient(false);
+  function play(lang,id,text=""){
+    cancelCough();
     stop();
-    if(lang!=="en")return null;
-    const key="en-"+id, times=timings[key];
-    if(!times)return null;
-    const line={ended:false,started:false,shown:0};
+    const key=lang+"-"+id, times=timings[key];
+    if(lang!=="en"&&lang!=="ar"||lang==="en"&&!times)return null;
+    const line={ended:false,started:false,shown:0,length:text.length};
     current=line;
     const requested=performance.now();
     load(key).then(buffer=>{
@@ -168,9 +158,15 @@ export function createDeskVoice(ctx,master) {
       }
       const source=ctx.createBufferSource(), gain=ctx.createGain();
       source.buffer=buffer;
+      if(lang==="ar"){
+        source.detune.value=-70;
+        gain.gain.value=.9;
+      }
+      if(key==="en-gift")gain.gain.value=.86;
+      if(key==="en-corny")gain.gain.value=1.42;
       source.connect(gain).connect(input);
       const start=ctx.currentTime+.012;
-      Object.assign(line,{source,gain,started:true});
+      Object.assign(line,{source,gain,started:true,duration:buffer.duration*1000 / 2**(source.detune.value/1200)});
       source.onended=()=>{
         source.disconnect();gain.disconnect();
         if(current===line){line.ended=true;current=null}
@@ -178,7 +174,11 @@ export function createDeskVoice(ctx,master) {
       // Follow the audio clock even when the renderer misses a frame.
       line.advance=()=>{
         const ms=(ctx.currentTime-start)*1000+55;
-        while(line.shown<times.length&&times[line.shown]<=ms)line.shown++;
+        if(times){
+          while(line.shown<times.length&&times[line.shown]<=ms)line.shown++;
+        }else{
+          line.shown=Math.min(line.length,Math.floor(ms/Math.max(1,line.duration)*line.length));
+        }
         return line.shown;
       };
       source.start(start);
@@ -192,6 +192,9 @@ export function createDeskVoice(ctx,master) {
     reflections.pan.setTargetAtTime(pan,ctx.currentTime,.09);
     lastPan=pan;
   }
-  function prepare(lang){if(lang==="en"){load("en-desk");load("en-welcome")}}
-  return {play,stop,look,prepare,ambient,coughPose};
+  function prepare(lang){
+    if(lang==="en"){load("en-desk");load("en-welcome")}
+    else if(lang==="ar"){load("ar-desk");load("ar-welcome")}
+  }
+  return {play,stop,look,prepare,prepareGift:()=>load("en-gift"),prepareReaction:()=>load("en-corny"),startCough,cancelCough,coughPose};
 }

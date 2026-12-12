@@ -12,12 +12,21 @@ export const sharedFiles = [
   { name:"HELLO.TXT",
     en:"You found my floppy! A little desk secret: the mug holds six sips. Click it once more and the coffee comes back.",
     ar:"لقيت القرص! عندي لك سر صغير عن المكتب. الكوب يكفي ست رشفات، وإذا خلصت القهوة اضغط عليه مرّة ثانية ويتعبّى." },
+  { name:"2005.jpeg", preview:"2005.jpg", cropY:0.12 },
+  { name:"h4x0!2 😎.PNG", preview:"h4x0.jpg", cropY:0.15 },
+  { name:"it looks yummy.jpeg", preview:"yummy.jpg" },
+  { name:"stolen html template.jpg", preview:"template.jpg" },
+  { name:"trying game dev lol.HEIC", preview:"gamedev.jpg", full:"gamedev-full.jpg" },
   { name:"SUNSET.PIC", wallpaper:0 },
   { name:"MOON.PIC", wallpaper:1 },
 ];
 
 export const contents=sharedFiles.map(item=>{
   const file=typeof item==="string"?{name:item}:item;
+  if(file.preview)return {...file,
+    full:file.full?new URL("./previews/"+file.full,import.meta.url).href:undefined,
+    preview:new URL("./previews/"+file.preview,import.meta.url).href,
+    url:new URL(encodeURIComponent(file.name),import.meta.url).href};
   if(typeof item!=="string"&&!file.waveform)return file;
   return {...file,url:new URL(encodeURIComponent(file.name),import.meta.url).href};
 });

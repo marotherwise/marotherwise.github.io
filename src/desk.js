@@ -3,16 +3,19 @@
 
 import { createInputAudio } from "./desk/input-audio.js";
 import { createMachineAudio } from "./desk/room.js?v=1212x";
-import { createDeskVoice } from "./desk/voice.js?v=1212v";
-import { createOS } from "./desk/os.js?v=1213m";
+import { createDeskVoice } from "./desk/voice.js?v=1215k";
+import { atMark, stampMark } from "./mark.js";
+import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1215r";
+import { applyPrint, threshold } from "./desk/print.js";
 import { drawProject } from "./models/project-models.js";
-import { createDeskAssets } from "./desk/assets.js?v=1212m";
-import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1212j";
+import { createDeskAssets } from "./desk/assets.js?v=1214u";
+import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1214u";
 import { keyboardLayout } from "./desk/input.js";
-import { createHands } from "./desk/hands.js?v=1212u";
+import { createHands } from "./desk/hands.js?v=1214i";
+import { createIdleMotion } from "./desk/idle.js?v=1215o";
 import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
-import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1212k";
-import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1213m";
+import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
+import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1215j";
 import {
   ACESFilmicToneMapping,
   BoxGeometry,
@@ -252,25 +255,21 @@ var voiceLines = {
     en: "Okay, where was I?",
     ar: "طيب، وين وصلت؟",
   },
-  welcome: {
-    en: "Oh, right. I was looking for that file.",
-    ar: "إيه صح، كنت أدور على ذاك الملف.",
-  },
   work: {
     en: "Which one was I working on again?",
     ar: "أي واحد كنت أشتغل عليه؟",
   },
   about: {
     en: "I should probably update this.",
-    ar: "شكلي لازم أحدّث هالكلام.",
+    ar: "شكلي لازم أحدّث ذا الكلام.",
   },
   notes: {
-    en: "I know I wrote it down somewhere.",
-    ar: "متأكد إني كتبتها في مكان.",
+    en: "Let’s see what I wrote in here.",
+    ar: "خلّيني أشوف إيش كنت كاتب هنا.",
   },
   contact: {
-    en: "Did I ever reply to that email?",
-    ar: "ردّيت على ذاك الإيميل؟",
+    en: "Let’s check today’s emails… maybe someone sent me something.",
+    ar: "خلّينا نشيّك على إيميلات اليوم... يمكن أحد أرسل لي شي.",
   },
   copied: {
     en: "Got it.",
@@ -279,15 +278,15 @@ var voiceLines = {
   },
   trash: {
     en: "Oh, I already emptied it.",
-    ar: "أوه، فضّيتها من قبل.",
+    ar: "أوه، أنا فضّيتها من قبل.",
   },
   p0: {
     en: "I should put all my notes in here.",
-    ar: "المفروض أجمع كل ملاحظاتي هنا.",
+    ar: "لازم أجمع ملاحظاتي كلها هنا.",
   },
   p1: {
     en: "I don't think my computer can run that one.",
-    ar: "ما أظن جهازي يشغّل هذا.",
+    ar: "ما أتوقع جهازي يشغّل ذا.",
   },
   p2: {
     en: "How long till the next prayer?",
@@ -299,11 +298,11 @@ var voiceLines = {
   },
   p4: {
     en: "When did I last update my GitHub?",
-    ar: "متى آخر مرة حدّثت حسابي في قيت هب؟",
+    ar: "متى آخر مرة حدّثت GitHub؟",
   },
   note: {
     en: "I remember writing this. I have no idea what it means.",
-    ar: "أذكر يوم كتبتها. بس وش كنت أقصد؟",
+    ar: "أَذْكُر إني كتبتها، بس وش كنت أقصد؟",
   },
   idle: {
     en: "What was I gonna do?",
@@ -311,16 +310,16 @@ var voiceLines = {
   },
   drag: {
     en: "A little to the left… there.",
-    ar: "شوي يسار، كذا.",
+    ar: "شوي لليسار... إِيه، كذا.",
   },
   toAr: {
-    en: "خلّني أرجع للعربي.",
-    ar: "خلّني أرجع للعربي.",
+    en: "خليني أرجع للعربي.",
+    ar: "خليني أرجع للعربي.",
     repeat: true,
   },
   toEn: {
     en: "English is easier for this.",
-    ar: "الإنجليزي أسهل لهالشي.",
+    ar: "إنقليزي أسهل.",
     repeat: true,
   },
   pc: {
@@ -329,7 +328,7 @@ var voiceLines = {
   },
   eye: {
     en: "Why did I put an eye there?",
-    ar: "ليه حطيت عين هنا؟",
+    ar: "وش جاب العين هنا؟",
   },
   off: {
     en: "Yeah… that's enough for today.",
@@ -338,36 +337,46 @@ var voiceLines = {
   },
   mug: {
     en: "I wonder if it's still warm.",
-    ar: "عساه ما برد.",
+    ar: "يارب القهوة للحين دافية.",
   },
   emptyCup: {
     en: "That's it? I just filled this thing.",
-    ar: "خلص؟ توني معبّيه.",
+    ar: "خلصت؟ توني معبّي الكوب.",
     repeat: true,
   },
   mug2: {
     en: "Yeah, one more sip.",
-    ar: "إيه، رشفة بس.",
+    ar: "إِيه، رشفة بس.",
   },
   lamp: {
     en: "Let's see if that's any better.",
-    ar: "خلّنا نشوف، كذا أحسن؟",
+    ar: "خليني أشوف... كذا أحسن؟",
   },
   disk: {
     en: "Oh, man. I forgot I had this.",
-    ar: "يا الله، نسيت إن هذي عندي.",
+    ar: "يا ساتر، نسيت إن ذا الشي عندي.",
   },
   power: {
     en: "Come on, boot up.",
     ar: "يلا عاد، اشتغل.",
   },
+  corny: {
+    en: "ah that was corny I'm ngl...",
+    ar: "آه، كانت بايخة، ما عليه...",
+    repeat: true,
+  },
+  gift: {
+    en: "This was a gift, actually. They know me pretty well.",
+    ar: "ترى هذي هدية. واضح يعرفون ذوقي.",
+    repeat: true,
+  },
   note2: {
     en: "Oh, that's why I left it there.",
-    ar: "إيه، عشان كذا خليتها هنا.",
+    ar: "إِيه، عشان كذا خليتها هنا.",
   },
   keys: {
     en: "I love the sound of these keys.",
-    ar: "أحب صوت هالأزرار.",
+    ar: "أحب صوت الكيبورد.",
   },
 };
 var audioCtx = null;
@@ -387,7 +396,8 @@ function listenToFile(on) {
   if (on) {
     lineQueue.length = 0;
     if (currentLine) stopSpeaking(performance.now());
-    deskVoice?.ambient(false);
+    deskVoice?.cancelCough();
+    if (state.soundOn && state.L === "en") deskVoice?.prepareReaction();
   }
   if (roomLevel)
     roomLevel.gain.setTargetAtTime(on ? 0.045 : 1, audioCtx.currentTime, on ? 0.09 : 0.4);
@@ -416,7 +426,7 @@ function ensureAudio() {
     if (state.soundOn) {
       deskVoice.prepare(state.L);
       if (currentLine && !currentLine.a && performance.now() - currentLine.t < 400)
-        currentLine.a = deskVoice.play(state.L, currentLine.id);
+        currentLine.a = deskVoice.play(currentLine.lang, currentLine.id, currentLine.text);
       setMusicDuck(!!currentLine);
     }
   } catch (error) {
@@ -756,6 +766,7 @@ function quantizeScreen() {
     let a = t[e + 2];
     let o;
     if (screenReveal < 1 && hash01(n * 3 + 7) > screenReveal) o = INK_DARK;
+    else if (t[e + 3] === PHOTO_ALPHA || t[e + 3] === VIDEO_ALPHA) continue;
     else if (s > 150 && r < 110 && a < 110) o = INK_RED;
     else o = s * 0.3 + r * 0.59 + a * 0.11 < 140 ? INK_DARK : INK_LIGHT;
     t[e] = o[0];
@@ -772,7 +783,6 @@ var pointer = {
   touch: false,
   down: false,
 };
-var lastInputAt = performance.now();
 var deskUI = createOS({
   ctx: screenCtx,
   state: state,
@@ -811,25 +821,27 @@ var spokenLines = {};
 var lineQueue = [];
 var lineListeners = [];
 var SHORT_LINES = {
+  keys: 1,
   idle: 1,
   desk: 1,
-  welcome: 1,
 };
 var lineReadTime = (i) => Math.max(1300, Math.min(2600, 500 + i * 30));
 var lineHoldTime = (i) => Math.max(2800, i * 55);
+function spokenKey(id) {
+  return id === "keys" || id === "copied" ? state.L + "-" + id : id;
+}
 function say(id) {
   const line = voiceLines[id];
   if (
     listening ||
     !line ||
-    (spokenLines[id] && !line.repeat) ||
+    (spokenLines[spokenKey(id)] && !line.repeat) ||
     currentLine?.id === id ||
     lineQueue[0]?.id === id
   )
     return;
   const now = performance.now();
   const small = !!SHORT_LINES[id]; // A new action can replace an unspoken thought, never an ongoing one.
-  if (id === "welcome" && (activeApp() || (currentLine && currentLine.id !== "desk"))) return;
   if (!currentLine && !lineQueue.length && now >= nextLineAt) return speak(id);
   if (small && lineQueue.length) return;
   lineQueue.length = 0;
@@ -842,10 +854,12 @@ function say(id) {
 function speak(id) {
   const line = voiceLines[id];
   if (!line) return;
-  spokenLines[id] = 1;
-  const text = line[state.L];
-  const a = state.soundOn ? deskVoice?.play(state.L, id) : null;
+  spokenLines[spokenKey(id)] = 1;
+  const lang = state.L;
+  const text = line[lang];
+  const a = state.soundOn ? deskVoice?.play(lang, id, text) : null;
   currentLine = {
+    lang,
     id,
     text,
     t: performance.now(),
@@ -868,7 +882,9 @@ function updateSpeech(now) {
   const next = lineQueue[0];
   if (next) {
     const front = activeApp()?.id;
-    const relevant = front === next.id || front?.replace(":", "") === next.id;
+    const readingNote = next.id === "note" && front?.startsWith("n:");
+    const copyingEmail = next.id === "copied" && front === "contact";
+    const relevant = copyingEmail || readingNote || next.id === "gift" || front === next.id || front?.replace(":", "") === next.id;
     const lifetime =
       relevant || !state.soundOn || state.L === "ar" ? 6000 : next.small ? 5000 : 2400;
     if (now - next.at > lifetime) lineQueue.length = 0;
@@ -942,7 +958,6 @@ function screenPointer(type, x, y, touch) {
   pointer.x = x;
   pointer.y = y;
   pointer.touch = !!touch;
-  lastInputAt = performance.now();
   const point = {
     x,
     y,
@@ -961,11 +976,11 @@ function screenPointer(type, x, y, touch) {
   deskUI.down(point);
 }
 function screenKey(event) {
-  lastInputAt = performance.now();
   return deskUI.key(event);
 }
 var languageListeners = [];
 function toggleLanguage() {
+  typingCount = 0;
   lineQueue.length = 0;
   if (currentLine) stopSpeaking(performance.now());
   state.L = isArabic() ? "en" : "ar";
@@ -979,6 +994,7 @@ function toggleLanguage() {
 function toggleSound() {
   if (state.soundOn) deskUI.pauseFile();
   state.soundOn = !state.soundOn;
+  deskUI.syncVideoSound();
   storage("mo-sound", state.soundOn ? "on" : "off");
   ensureAudio();
   if (masterGain) masterGain.gain.value = state.soundOn ? 1 : 0;
@@ -1046,8 +1062,6 @@ function drawScreen(i) {
     state.bright = 1;
     deskUI.draw(i);
     if (screenReveal < 1) screenReveal = Math.min(1, screenReveal + 1 / 24);
-    if (!spokenLines.idle && i - lastInputAt > 3e4 && !currentLine && !lineQueue.length)
-      say("idle");
   }
   if (state.mode === "shutdown") {
     let e = clamp01(t / 700);
@@ -1103,7 +1117,8 @@ function makeDeskRenderer() {
     antialias: context.getContextAttributes()?.antialias,
   });
 }
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+const deskPixelRatio = Math.min(2, devicePixelRatio || 1);
+renderer.setPixelRatio(deskPixelRatio);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -1164,12 +1179,12 @@ function paintTexture(i, t, e, n = {}) {
   );
 }
 var materials = {
-  beige: new MeshStandardMaterial({
-    color: 14274491,
+  keyboardWhite: new MeshStandardMaterial({
+    color: 0xfafafa,
     roughness: 0.55,
   }),
   key: new MeshStandardMaterial({
-    color: 15130575,
+    color: 0xffffff,
     roughness: 0.5,
   }),
   dark: new MeshStandardMaterial({
@@ -1244,6 +1259,71 @@ var screenMaterial = new MeshBasicMaterial({
   opacity: 0,
   blending: NoBlending,
 });
+// The low-resolution UI is also the visibility mask for the smooth photo layer.
+// Both use the same curved screen UVs, including during camera movement.
+const photoTexture = new CanvasTexture(deskUI.photoLayer);
+photoTexture.colorSpace = SRGBColorSpace;
+let photoVersion = 0;
+// Keep the decoded frame on the GPU. Only the 400x300 visibility mask
+// passes through the OS canvas, so window chrome and the cursor still occlude it.
+const videoMap = { value: null };
+const videoRect = { value: new Float32Array([0, 0, 1, 1]) };
+let videoStamp;
+function updateVideoTexture(surface) {
+  if (videoMap.value && videoMap.value.image !== surface?.source) {
+    videoMap.value.dispose();
+    videoMap.value = null;
+  }
+  if (!surface) return;
+  const { source, stamp, x, y, width, height } = surface;
+  if (!videoMap.value) {
+    const texture = new CanvasTexture(source);
+    if (source instanceof HTMLVideoElement) {
+      // Use Three's video upload path. Frame invalidation is driven by the decoder below.
+      texture.isVideoTexture = true;
+      texture.update = () => {};
+    }
+    texture.generateMipmaps = false;
+    texture.minFilter = texture.magFilter = LinearFilter;
+    videoMap.value = texture;
+  } else if (stamp !== videoStamp) {
+    videoMap.value.needsUpdate = true;
+  }
+  videoStamp = stamp;
+  videoRect.value.set([x, y, width, height]);
+}
+screenMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms.photoMap = { value: photoTexture };
+  shader.uniforms.videoMap = videoMap;
+  shader.uniforms.videoRect = videoRect;
+  shader.fragmentShader = `
+    uniform sampler2D photoMap;
+    uniform sampler2D videoMap;
+    uniform vec4 videoRect;
+    // Use the My Files print pattern at display resolution to prevent moiré when scaled.
+    vec3 printedVideo(vec2 screenUV) {
+      vec2 pos = vec2(screenUV.x, 1.0 - screenUV.y) * vec2(400., 300.) - videoRect.xy;
+      vec2 uv = pos / videoRect.zw;
+      vec3 rgb = texture2D(videoMap, vec2(uv.x, 1.0 - uv.y)).rgb;
+      const float dots[16] = float[16](${threshold.map(n => n.toFixed(1)).join(", ")});
+      ivec2 cell = ivec2(mod(floor(gl_FragCoord.xy), 4.0));
+      float cutoff = (dots[cell.y * 4 + cell.x] + 0.5) / 16.0;
+      float tone = pow(dot(rgb, vec3(.30, .59, .11)) * (255.0 / 205.0), .79);
+      float level = .44 * tone + .56 * float(tone > cutoff);
+      float green = max(0., rgb.g - max(rgb.r, rgb.b)) * 1.7;
+      vec3 printColor = (vec3(16., 18., 16.) + vec3(210., 214., 206.) * level) / 255.;
+      printColor += vec3(0., green, -green);
+      vec3 filtered = clamp(mix(rgb, printColor, .66), 0., 1.);
+      return sRGBTransferEOTF(vec4(filtered, 1.)).rgb;
+    }
+  ` + shader.fragmentShader.replace(
+    "#include <map_fragment>",
+    `vec4 ui = texture2D(map, vMapUv);
+     if (ui.a < .74) diffuseColor.rgb *= printedVideo(vMapUv);
+     else if (ui.a < .99) diffuseColor.rgb *= texture2D(photoMap, vMapUv).rgb;
+     else diffuseColor.rgb *= ui.rgb;`,
+  );
+};
 var screenMesh = new Mesh(screenGeometry, screenMaterial);
 screenMesh.position.set(0, 2.6, 1.42);
 screenMesh.userData.kind = "screen";
@@ -1309,12 +1389,47 @@ var keyboard = new Group();
 scene.add(keyboard);
 keyboard.position.set(...HOMES.kb);
 keyboard.rotation.x = -0.05;
-var keyboardCase = new Mesh(new RoundedBoxGeometry(4.64, 0.24, 1.59, 3, 0.06), materials.beige);
+var keyboardCase = new Mesh(new RoundedBoxGeometry(4.64, 0.24, 1.59, 3, 0.06), materials.keyboardWhite);
 keyboardCase.position.y = 0.12;
 keyboardCase.castShadow = keyboardCase.receiveShadow = true;
 keyboard.add(keyboardCase);
 keyboardCase.userData.kind = "keyboard";
-studio.keyCase(keyboard);
+const strap = studio.keyCase(keyboard, materials.keyboardWhite);
+// Follow the curved fabric in world space, including keyboard tilt.
+function strapPoint(fraction) {
+  const vertices = strap.geometry.attributes.position;
+  const row = vertices.count / 2;
+  const column = Math.round((row - 1) * fraction);
+  const point = vec3().fromBufferAttribute(vertices, column);
+  point.lerp(vec3().fromBufferAttribute(vertices, column + row), 0.5);
+  return strap.localToWorld(point);
+}
+const strapCenter = strapPoint(0.5);
+const strapStart = strapPoint(0.26);
+const strapEnd = strapPoint(0.06);
+let gift = null;
+function leaveGift() {
+  if (!gift || gift.leaving) return;
+  gift.leaving = true;
+  if (lineQueue[0]?.id === "gift") lineQueue.shift();
+}
+function updateGift(now, dt) {
+  if (!gift) return;
+  const seconds = Math.max(0, (now - gift.start) / 1000);
+  if (seconds > 3 && currentLine?.id !== "gift" && lineQueue[0]?.id !== "gift") leaveGift();
+  if (gift.leaving) {
+    gift.phase = Math.max(0, gift.phase - dt / 0.85);
+    if (!gift.phase) gift = null;
+    return;
+  }
+  gift.phase = Math.min(1, seconds / 1.12);
+  if (!gift.spoken && seconds >= 0.85) {
+    gift.spoken = true;
+    say("gift");
+  }
+  gift.point.copy(strapStart).lerp(strapEnd, smoothstep(1.22, 2.12, seconds));
+  gift.point.y += 0.075 * smoothstep(2.2, 2.7, seconds);
+}
 const keyList = keyboardLayout();
 const deck = new Mesh(new RoundedBoxGeometry(4.47, 0.035, 1.53, 3, 0.016), materials.dark);
 deck.position.y = 0.235;
@@ -1353,12 +1468,7 @@ for (const key of keyList) {
       vec3(key.sx, 1, 1),
     ),
   );
-  const tint =
-    key.code === "Escape"
-      ? 0xd73520
-      : key.width > 0.3 && key.code !== "Space"
-        ? 0x9f998b
-        : 0xffffff;
+  const tint = key.width > 0.3 && key.code !== "Space" ? 0xe9ebec : 0xffffff;
   keyMesh.setColorAt(key.i, new Color(tint));
   key.home = keyboard.localToWorld(vec3(key.x, capTop + 0.025, key.z)).toArray();
   key.press = keyboard.localToWorld(vec3(key.x, capTop - travel + 0.004, key.z)).toArray();
@@ -1370,6 +1480,43 @@ mousePad.receiveShadow = true;
 scene.add(mousePad);
 const backdrop = studio.desk(room, mousePad);
 studio.bookshelf(room);
+const portraitFrame = new Group();
+room.add(portraitFrame);
+const frameScale = 0.8;
+portraitFrame.scale.setScalar(frameScale);
+portraitFrame.position.set(-5.08, 2.35 + 0.73 * frameScale, 7.87);
+portraitFrame.rotation.set(-0.25, Math.PI - 0.52, 0, "YXZ");
+const printMaterial = decalMaterial(null);
+const portrait = studio.portrait(portraitFrame, printMaterial);
+decalMaterials.push(printMaterial);
+const minto = new Image();
+minto.onload = () => {
+  printMaterial.map = paintTexture(550, 424, (ctx, width, height) => {
+    const paper = "#e2e8de", ink = "#101210";
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = ink;
+    ctx.fillRect(19, 19, 512, 342);
+    // Frame Minto and the perch without stretching the vertical original.
+    const w = minto.naturalWidth;
+    ctx.drawImage(minto, 0, minto.naturalHeight * 0.40, w, w * 2 / 3, 20, 20, 510, 340);
+    const print = ctx.getImageData(20, 20, 510, 340);
+    applyPrint(print);
+    ctx.putImageData(print, 20, 20);
+    ctx.font = "bold 30px monospace";
+    ctx.fillText("MINTO", 211, 403);
+    ctx.fillStyle = "#d63422";
+    ["0110110","1111111","1111111","0111110","0011100","0001000"].forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] === "1") ctx.fillRect(311+x*4, 381+y*4, 4, 4);
+    });
+  });
+  printMaterial.needsUpdate = true;
+};
+minto.onerror = () => {
+  minto.onerror = null;
+  minto.src = new URL("../assets/minto-preview.jpg", import.meta.url).href;
+};
+minto.src = new URL("../assets/minto.JPG", import.meta.url).href;
 var mouseRig = new Group();
 scene.add(mouseRig);
 var MOUSE_REST = vec3(HOMES.mouse[0], 2.38, HOMES.mouse[2]);
@@ -1426,7 +1573,7 @@ const { bulb: lampBulb, liner: lampLiner, source: lampSource } = studio.lamp(lam
 var floppyRig = new Group();
 scene.add(floppyRig);
 var FLOPPY_REST = {
-  p: vec3(3.8, 2.376, 5.6),
+  p: vec3(3.8, 2.376, 6.18),
   r: Math.PI + 0.35,
 };
 decalMaterials.push(studio.disk(floppyRig, decalMaterial));
@@ -1482,21 +1629,20 @@ function buildWordmark() {
   n.textBaseline = "middle";
   n.font =
     "700 " +
-    Math.min(150, Math.floor(146000 / n.measureText("marotherwise").width)) +
+    Math.min(150, Math.floor(131000 / n.measureText("marotherwise").width)) +
     "px 'Readex Pro Variable', sans-serif";
-  n.fillText("marotherwise", t / 2, e / 2 + 6);
+  const width = 90, gap = 9;
+  const labelWidth = n.measureText("marotherwise").width;
+  const left = (t - labelWidth - width - gap) / 2;
+  const cx = left + width / 2;
+  const glyph = n.measureText("o");
+  const cy = e / 2 + 6 + (glyph.actualBoundingBoxDescent - glyph.actualBoundingBoxAscent) / 2;
+  n.fillText("marotherwise", t / 2 + (width + gap) / 2, e / 2 + 6);
   let s = n.getImageData(0, 0, t, e).data;
   let r = [];
   for (let p = 0; p < e; p += 2)
     for (let y = 0; y < t; y += 2)
       if (s[(p * t + y) * 4 + 3] > 128) r.push([y / t - 0.5, 0.5 - p / e]);
-  let a = [
-    (n.measureText("mar").width +
-      n.measureText("o").width / 2 -
-      n.measureText("marotherwise").width / 2) /
-      t,
-    0.02,
-  ];
   computer.updateMatrixWorld(true);
   let o = [computerBase, caseFront, caseRear].map((p) => {
     let y = p.geometry.clone();
@@ -1543,18 +1689,20 @@ function buildWordmark() {
     A: c,
     B: h,
     D: f,
-    oEye: a,
+    markLayout: { x: cx / t - .5, y: (e / 2 - cy) / t, size: width / t },
   };
   let m = new Mesh(
     new PlaneGeometry(1, 1),
     new MeshBasicMaterial({
-      color: 14038050,
+      map: paintTexture(atMark[0].length, atMark.length, ctx => stampMark(ctx, 0, 0, 1)),
+      alphaTest: 0.5,
       toneMapped: false,
       transparent: true,
     }),
   );
+  m.material.map.magFilter = NearestFilter;
   scene.add(m);
-  wordmark.userData.eye = m;
+  wordmark.userData.mark = m;
 }
 var CLOSE_EYE = vec3(0, 7.301, 2.33);
 var CLOSE_TARGET = vec3(0.2, 2.55, 7.6);
@@ -1606,14 +1754,22 @@ function placeCamera(i, t, e) {
   g.x += (t - 0.5) * -0.9 * f * v;
   g.y += (0.5 - e) * 0.55 * f * v;
   if (!reducedMotion) d.y += Math.sin(performance.now() / 1700) * 0.02 * f * v;
-  if (noteView > 1e-3) {
-    const w = easeInOutCubic(noteView);
-    const p = note.getWorldPosition(vec3());
-    const q = note.getWorldDirection(vec3());
+  if (inspectView > 1e-3) {
+    const w = easeInOutCubic(inspectView);
+    const p = inspected.getWorldPosition(vec3());
+    const q = inspected.getWorldDirection(vec3());
     if (q.dot(d.clone().sub(p)) < 0) q.negate();
-    const dist = Math.max(0.8 / 2 / Math.tan(s / 2), 0.7 / 2 / Math.tan(r / 2));
+    const dist = inspected === portrait
+      ? frameScale * Math.max(.96 / Math.tan(s / 2), 1.12 / Math.tan(r / 2))
+      : Math.max(0.4 / Math.tan(s / 2), 0.35 / Math.tan(r / 2));
     d.lerp(p.clone().addScaledVector(q, dist), w);
     g.lerp(p, w);
+  }
+  if (gift && !reducedMotion) {
+    const lean = smoothstep(0, 0.93, gift.phase);
+    const distance = Math.max(1, 0.8 / camera.aspect);
+    d.lerp(strapCenter.clone().addScaledVector(vec3(-0.65, 2.35, -1.55), distance), lean);
+    g.lerp(strapCenter, lean);
   }
   camera.position.copy(d);
   camera.lookAt(g);
@@ -1627,14 +1783,17 @@ var pointerY = 0.5;
 var lookX = 0.5;
 var lookY = 0.5;
 var hoverZoom = 0;
-var noteView = 0;
-var noteTarget = 0;
+var inspectView = 0;
+var inspectTarget = 0;
+let inspected = note;
 var pointerOnScreen = false;
 var touchOnScreen = false;
 var HOVER_ZOOM = 0.62;
 var pickTargets = () => [
+  strap,
   screenMesh,
   note,
+  ...portraitFrame.children,
   keyboardCase,
   keyboard.userData.keys,
   ...mouseModel.targets,
@@ -1750,9 +1909,14 @@ glCanvas.addEventListener("pointerdown", (i) => {
   if (state.musicOn) startMusic();
   byId("hint").classList.add("heard");
   let t = deskActive() ? pick(i) : null;
-  if (noteTarget && !(t && t.object.userData.kind === "note")) {
-    noteTarget = 0;
-    sfx.paper();
+  if (gift) {
+    leaveGift();
+    pressHit = null;
+    return;
+  }
+  if (inspectTarget && t?.object.userData.kind !== inspected.userData.kind) {
+    inspectTarget = 0;
+    if (inspected === note) sfx.paper();
     pressHit = null;
     return;
   }
@@ -1935,7 +2099,20 @@ const activeFingers = {
   L: Array(5),
   R: Array(5),
 };
-function animateHands(time, dt, disk, cover) {
+const idleMotion = createIdleMotion();
+function interruptIdle() {
+  const now = performance.now();
+  idleMotion.reset();
+  deskVoice?.cancelCough();
+  coffee.interruptIdle(now);
+  if (currentLine?.id === "idle") stopSpeaking(now);
+}
+for (const event of ["pointermove", "pointerdown", "pointerup", "keydown", "keyup", "wheel", "blur", "focus"]) {
+  window.addEventListener(event, interruptIdle, { capture: true, passive: true });
+}
+document.addEventListener("visibilitychange", interruptIdle);
+
+function animateHands(time, dt, disk, cover, idlePose) {
   activeFingers.L.fill(null);
   activeFingers.R.fill(null);
   for (const [key, until] of taps) {
@@ -1954,11 +2131,11 @@ function animateHands(time, dt, disk, cover) {
   if (typing) rightUntil = time + 1200;
   const onMouse =
     coffee.drinking || mouseHeld || mouseMotion.busy || (!typing && time >= rightUntil);
-  if (disk || cover?.lift) {
+  if (disk || cover?.lift || gift) {
     for (const key of activeFingers.L) if (key) keyDepth(key, 0);
     activeFingers.L.fill(null);
   }
-  hands.L.update(activeFingers.L, dt, false, MOUSE_REST, mouseMotion, mug, 0, disk, cover);
+  hands.L.update(activeFingers.L, dt, false, MOUSE_REST, mouseMotion, mug, 0, disk, cover, idlePose, gift);
   hands.R.update(activeFingers.R, dt, onMouse, MOUSE_REST, mouseMotion, mug, coffeePhase);
   // Let the key travel with the last part of the downstroke. A rapid tap
   // still gets a complete stroke even when the next frame arrives late.
@@ -2083,8 +2260,19 @@ function keyDepth(key, depth) {
   keyboard.userData.keys.setMatrixAt(key.i, matrix);
   keyboard.userData.keys.instanceMatrix.needsUpdate = true;
 }
+let typingCount = 0, lastTypedAt = 0;
 function pressKey(key, source) {
   if (!key || held.has(source)) return;
+  if (state.mode === "desk" && state.L === "en" && !spokenLines[spokenKey("keys")] &&
+      /^(Key[A-Z]|Digit[0-9]|Space)$/.test(key.code)) {
+    const now = performance.now();
+    typingCount = now - lastTypedAt < 1200 ? typingCount + 1 : 1;
+    lastTypedAt = now;
+    if (typingCount >= 5) {
+      typingCount = 0;
+      say("keys");
+    }
+  }
   if (state.soundOn && ![...held.values()].includes(key)) inputAudio?.key(key, true);
   held.set(source, key);
   if (!mouseHeld) mouseUntil = 0;
@@ -2100,15 +2288,23 @@ function releaseKey(source) {
   }
 }
 function dispatchDeskKey(event) {
-  if (noteTarget && event.key === "Escape") {
-    noteTarget = 0;
-    sfx.paper();
+  if (inspectTarget && event.key === "Escape") {
+    inspectTarget = 0;
+    if (inspected === note) sfx.paper();
     return true;
   }
   if (deskUI.menu) return deskUI.key(event);
   const win = activeApp();
+  if (event.key === "Escape" && win?.expanded) {
+    win.expanded = false;
+    return true;
+  }
   if (event.key === "Escape" && win) {
     closeApp(win);
+    return true;
+  }
+  if (win?.video && event.key === " ") {
+    if (!event.repeat) deskUI.toggleVideo(win);
     return true;
   }
   if (win?.file?.waveform && event.key === " ") {
@@ -2137,6 +2333,10 @@ function dispatchDeskKey(event) {
   return ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key);
 }
 addEventListener("keydown", (event) => {
+  if (gift) {
+    leaveGift();
+    if (event.key === "Escape") return;
+  }
   if (!deskActive() || event.target.closest?.("#top,#srnav") || event.defaultPrevented) return;
   ensureAudio();
   const mapped = layer[event.code];
@@ -2314,7 +2514,12 @@ const floppy = createFloppy(floppyRig, FLOPPY_REST, computer, driveLight, ejectB
   open: () => openFromDesk("files"),
 });
 function useObject(i) {
-  if (i === "mug") coffee.begin(performance.now());
+  if (i === "strap") {
+    if (stage !== 1 || glide || coffee.drinking || held.size || listening ||
+        (!floppy.onDesk && !floppy.mounted) || deskVoice?.coughPose()?.lift) return;
+    if (state.soundOn && state.L === "en") deskVoice?.prepareGift();
+    gift = { start: performance.now(), phase: 0, point: strapStart.clone(), leaving: false };
+  } else if (i === "mug") coffee.begin(performance.now());
   else if (i === "lamp") {
     lampOn = !lampOn;
     sfx.lamp();
@@ -2325,11 +2530,15 @@ function useObject(i) {
     sfx.power();
     if (state.mode === "off" || state.mode === "shutdown") setPower(true);
     else restart();
+  } else if (i === "portrait") {
+    inspected = portrait;
+    inspectTarget = inspectTarget ? 0 : 1;
   } else if (i === "note") {
+    inspected = note;
     sfx.paper();
     note.userData.wig = performance.now();
-    noteTarget = noteTarget ? 0 : 1;
-    if (noteTarget) say("note2");
+    inspectTarget = inspectTarget ? 0 : 1;
+    if (inspectTarget) say("note2");
   }
 }
 var view = 0;
@@ -2366,7 +2575,7 @@ const bands = [
   [0.8, 0.98],
 ];
 function goStage(next) {
-  noteTarget = 0;
+  inspectTarget = 0;
   if (next <= 0) scratch.blur();
   next = Math.max(0, Math.min(stops.length - 1, next));
   const from = scrollRange() ? scrollY / scrollRange() : 0;
@@ -2414,9 +2623,10 @@ function goStage(next) {
   requestAnimationFrame(step);
 }
 function stepStage(direction) {
-  if (noteTarget) {
-    noteTarget = 0;
-    sfx.paper();
+  if (gift) return leaveGift();
+  if (inspectTarget) {
+    inspectTarget = 0;
+    if (inspected === note) sfx.paper();
     return;
   }
   const now = performance.now();
@@ -2583,6 +2793,9 @@ var asciiMaterial = new ShaderMaterial({
       L *= 1. - .79 * smoothstep(.15,.6,edge) * (1. - smoothstep(.1,.7,L));
       bool on = L <= d;
       col = red(s) ? (d < smoothstep(.16,.87,s.r) ? vec3(.84,.2,.13) : INK) : (on ? INK : PAPER);
+      // Keep the strap's ink pattern and use yellow for the paper pixels.
+      if (!on && s.r > .55 && s.g > .72*s.r && s.b < .22*s.g)
+        col = vec3(1., .8, .071);
     } else if (mode == 2) { /* ASCII */
       vec2 cell = vec2(8., 13.) * px; vec2 c = floor(fc / cell); vec2 uv = (c + .5) * cell / res; vec3 s = src(uv);
       float L = clamp(pow(lum(s), 1.7) * 1.25, 0., .999); float gi = floor(L * 10.); vec2 f = fract(fc / cell);
@@ -2607,21 +2820,70 @@ var asciiCamera = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   i.frustumCulled = false;
   asciiScene.add(i);
 }
+// At the final zoom the camera is fixed. Keep the room in asciiTarget and
+// repaint only the curved CRT until the view changes or the player closes.
+let cachedRoom = false;
+let sampleStart = 0, sampleFrames = 0;
+let previewRatio = deskPixelRatio;
+function adjustPlaybackResolution(focused, playing) {
+  if (!focused) {
+    previewRatio = deskPixelRatio;
+    sampleStart = 0;
+    if (renderer.getPixelRatio() !== deskPixelRatio) renderer.setPixelRatio(deskPixelRatio);
+    return;
+  }
+  // Measure the idle preview so slower devices can start at a sustainable size.
+  const target = playing ? previewRatio : deskPixelRatio;
+  if (renderer.getPixelRatio() !== target) {
+    renderer.setPixelRatio(target);
+    sampleStart = 0;
+  }
+  const now = performance.now();
+  if (!sampleStart) {
+    sampleStart = now;
+    sampleFrames = 0;
+    return;
+  }
+  sampleFrames++;
+  if (now - sampleStart < 1000) return;
+  const fps = 1000 * sampleFrames / (now - sampleStart);
+  sampleStart = now;
+  sampleFrames = 0;
+  if (fps >= 28) return;
+  const ratio = renderer.getPixelRatio();
+  const floor = Math.max(480 / innerWidth, 360 / innerHeight);
+  const next = Math.max(floor, ratio * Math.sqrt(fps / 34));
+  if (next < ratio - .05) previewRatio = next;
+}
 function render() {
+  const fixedView = view === 1 && deskUI.videoSurface && inspectView < .001 && !window.__mo?.cam;
+  adjustPlaybackResolution(fixedView, deskUI.videoSurface?.source.paused === false);
   if (((screenSheen.visible = !renderStyle.mode), !renderStyle.mode)) {
+    cachedRoom = false;
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
     return;
   }
   let i = renderer.domElement.width;
   let t = renderer.domElement.height;
-  if (asciiTarget.width !== i || asciiTarget.height !== t) asciiTarget.setSize(i, t);
+  if (asciiTarget.width !== i || asciiTarget.height !== t) {
+    asciiTarget.setSize(i, t);
+    cachedRoom = false;
+  }
   asciiMaterial.uniforms.res.value.set(i, t);
   asciiMaterial.uniforms.mode.value = renderStyle.mode;
   asciiMaterial.uniforms.px.value = renderer.getPixelRatio();
   renderer.setRenderTarget(asciiTarget);
   renderer.setClearAlpha(1);
-  renderer.render(scene, camera);
+  if (fixedView && cachedRoom) {
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(screenMesh, camera);
+    renderer.autoClear = true;
+  } else {
+    renderer.render(scene, camera);
+    cachedRoom = Boolean(fixedView);
+  }
   renderer.setRenderTarget(null);
   renderer.render(asciiScene, asciiCamera);
 } // Everything the room hides until the camera turns toward the desk is drawn
@@ -2728,15 +2990,15 @@ function frame(i) {
       v[R + 2] = lerp(j, I.z, V);
     }
     if (wordmark.visible) wordmark.geometry.attributes.position.needsUpdate = true;
-    let D = g.eye;
+    let D = g.mark;
     let F = 1 - smoothstep(0.06, 0.12, view);
     D.visible = F > 0.01;
     D.position
       .copy(b)
-      .add(S.clone().multiplyScalar(g.oEye[0] * _))
-      .add(A.clone().multiplyScalar(-0.012 * _));
+      .add(S.clone().multiplyScalar(g.markLayout.x * _))
+      .add(A.clone().multiplyScalar(g.markLayout.y * _));
     D.quaternion.copy(camera.quaternion);
-    D.scale.setScalar(((0.09 * _) / 11) * F + 1e-4);
+    D.scale.setScalar(g.markLayout.size * _ * F + 1e-4);
     if (m > 0.02 && m < 0.98 && i - lastScrollBlip > 70) {
       lastScrollBlip = i;
       sfx.blip(Math.floor(m * 40));
@@ -2745,8 +3007,9 @@ function frame(i) {
   {
     let g = 0;
     hoverZoom += (g - hoverZoom) * Math.min(1, t * (reducedMotion ? 12 : 3.2));
-    noteView += (noteTarget - noteView) * Math.min(1, t * (reducedMotion ? 12 : 4));
+    inspectView += (inspectTarget - inspectView) * Math.min(1, t * (reducedMotion ? 12 : 4));
   }
+  updateGift(i, elapsed);
   placeCamera(view, lookX, lookY);
   if (view > 0.42 && !poweredOn) {
     poweredOn = true;
@@ -2758,6 +3021,13 @@ function frame(i) {
   }
   decalMaterials.forEach((g) => g.color.setScalar(0.3 + 0.62 * lampLevel + 0.1 * s));
   if (drawScreen(i)) screenTexture.needsUpdate = true;
+  updateVideoTexture(deskUI.videoSurface);
+  if (photoVersion !== deskUI.photoVersion) {
+    // Release the 1×1 placeholder when the first photo allocates the layer.
+    if (!photoVersion) photoTexture.dispose();
+    photoVersion = deskUI.photoVersion;
+    photoTexture.needsUpdate = true;
+  }
   let a = state.bright;
   screenMaterial.color.setScalar(0.15 + 0.95 * a);
   screenGlow.intensity = 9 * a * s + 2 * a;
@@ -2767,18 +3037,28 @@ function frame(i) {
   handsRig.position.set(0, -3.2 * (1 - o), -2.2 * (1 - o));
   coffeePhase = coffee.update(i);
   const diskPose = floppy.update(i);
-  deskVoice?.ambient(
-    view > 0.48 &&
-      state.mode === "desk" &&
-      state.soundOn &&
-      !document.hidden &&
-      !listening &&
-      !currentLine &&
-      !lineQueue.length &&
-      !coffee.drinking &&
-      (floppy.onDesk || floppy.canEject()) &&
-      audioCtx.state === "running",
-  );
+  const available = stage > 0 && !glide && state.mode === "desk" &&
+    !document.hidden && document.hasFocus() && !listening && !gift && !inspectTarget &&
+    !diskPose && !mouseHeld && !pressHit && !held.size && !taps.size && !mouseMotion.busy;
+  const atDesk = stage === 1;
+  const soundReady = state.soundOn && audioCtx?.state === "running";
+  const { pose: idlePose, action } = idleMotion.update(i, t, available, {
+    free: !currentLine && !lineQueue.length && !coffee.drinking && i >= nextLineAt,
+    motion: atDesk,
+    voice: !spokenLines.idle,
+    sound: soundReady && stage === 1,
+    coffee: coffee.canSip,
+  });
+  if (!available || !soundReady) deskVoice?.cancelCough();
+  if (action === "cough") deskVoice?.startCough();
+  if (action === "voice") say("idle");
+  if (action === "sip") coffee.begin(i, true);
+  if (atDesk && Math.abs(idlePose.lean) > .0001) {
+    const lean = idlePose.lean * (reducedMotion ? .5 : 1);
+    camera.translateX(.085 * lean);
+    camera.translateY(-.045 * Math.abs(lean));
+    if (!reducedMotion) camera.rotateZ(.007 * lean);
+  }
   const cover = deskVoice?.coughPose();
   if (cover && !reducedMotion) {
     // Offset the freshly computed camera, never accumulate movement across frames.
@@ -2788,7 +3068,7 @@ function frame(i) {
     camera.translateY(-0.022 * nod);
     camera.translateZ(-0.027 * nod);
   }
-  animateHands(i, t, diskPose, cover);
+  animateHands(i, t, diskPose, cover, idlePose);
   if (!r) floppyRig.visible = false;
   ejectButton.material.emissive.setHex(
     floppy.canEject() ? (hoverKind === "eject" ? 0xff3808 : 0x651400) : 0,
@@ -2805,7 +3085,14 @@ function frame(i) {
     );
   if (!f && pointerInside)
     mouseRig.userData.t.set((0.5 - pointerX) * 0.8, 0, (0.5 - pointerY) * 0.55);
-  mouseRig.userData.o.lerp(mouseRig.userData.t, -Math.expm1(-16 * t));
+  // Offset the physical mouse, cable and hand together, leaving the CRT cursor alone.
+  const mouseTarget = mouseRig.userData.t;
+  const target = Math.abs(idlePose.shift) > .0001 ? mouseTarget.clone() : mouseTarget;
+  if (target !== mouseTarget) {
+    target.x += idlePose.shift * 0.095;
+    target.z -= idlePose.shift * 0.045;
+  }
+  mouseRig.userData.o.lerp(target, -Math.expm1(-16 * t));
   let u = mouseRig.userData.o;
   mouseRig.position.copy(MOUSE_REST).addScaledVector(u, h);
   {
@@ -2833,7 +3120,7 @@ function frame(i) {
   updateCaption(
     t,
     s,
-    Math.max(smoothstep(0.8, 0.98, view), easeInOutCubic(hoverZoom), easeInOutCubic(noteView)),
+    Math.max(smoothstep(0.8, 0.98, view), easeInOutCubic(hoverZoom), easeInOutCubic(inspectView)),
   );
   if (window.__mo && window.__mo.cam) {
     camera.position.set(...window.__mo.cam[0]);
@@ -2858,6 +3145,8 @@ function updateCaption(i, t, e) {
   let s = byId("subtx");
   if (n !== captionLine) {
     if (((captionLine = n), (captionShown = -1), (s.style.minWidth = s.style.minHeight = ""), n)) {
+      s.dir = n.lang === "ar" ? "rtl" : "ltr";
+      s.lang = n.lang;
       s.textContent = n.text;
       let r = s.getBoundingClientRect();
       s.style.minWidth = Math.ceil(r.width) + "px";
@@ -2897,7 +3186,7 @@ function finishStartup() {
   if (pendingApp) {
     openFromDesk(pendingApp);
     pendingApp = null;
-  } else setTimeout(() => say("welcome"), 600);
+  }
 }
 document.querySelectorAll("#srnav button").forEach((button) => {
   button.addEventListener("click", () => {
@@ -2924,6 +3213,7 @@ window.__mo = {
       mouse: mouseRig,
       keyboard: keyboardCase,
       note: note,
+      portrait,
       power: powerButton,
       screen: screenMesh,
     }[i];

@@ -1,7 +1,7 @@
 // A plain, scrolling page for phones, where the 3D desk is too much to enjoy.
 // Everything here also lives somewhere on the desk.
 import { projects, contact, composeMessage } from "./portfolio.js?v=1213m";
-import { contents } from "../files/index.js?v=1213l";
+import { contents } from "../files/index.js?v=1214e";
 
 const root = document.documentElement;
 const store = (key, value) => {
@@ -51,7 +51,7 @@ page.append(
 
   section("About", "عنّي",
     both("p", "I’m Omar. I build software, products and small tools, mostly in the open. I like AI, type, and things that work a little otherwise.",
-      "أنا عمر. أبني برمجيات ومنتجات وأدوات صغيرة، وأغلبها مفتوح. أحب الذكاء الاصطناعي والخطوط والأشياء التي تعمل على نحو آخر.")),
+      "أنا عمر. أبني برمجيات ومنتجات وأدوات صغيرة، وأغلبها مفتوح المصدر. أحب الذكاء الاصطناعي والخطوط والأشياء التي تعمل على نحو آخر.")),
 
   section("Work", "أعمالي",
     el("ul", { class: "m-list" }, ...projects.map(p => {

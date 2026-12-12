@@ -1,3 +1,5 @@
+import { smallMark } from "../mark.js";
+
 // Mouse-local coordinates, in decimetres. Positive Z points toward the cable.
 // Each cross-section specifies its lengthwise position, half-width and crown.
 const sections = [
@@ -90,16 +92,15 @@ export function buildMouse(root, three) {
     const x=(t*2-1)*profile(z,1);
     return [x,Math.max(.05,surface(x,z)),z];
   });
-  // A small pad-printed eye follows the crown, including the rear slope.
+  // A small pad-printed @ follows the crown, including the rear slope.
   const stamp=new Material({color:0x534f47,roughness:.68});
-  const rows=["001111100","011111110","111000111","111010111","111000111","011111110","001111100"];
   const pixels=[], triangles=[];
-  rows.forEach((line,row)=>{
+  smallMark.forEach((line,row)=>{
     for(let col=0;col<line.length;col++) {
-      if(line[col]!=="1")continue;
+      if(line[col]!=="#")continue;
       const i=pixels.length/3;
       for(const [dx,dz] of [[0,0],[0,1],[1,1],[1,0]]) {
-        const x=(col+dx-4.5)*.018, z=-.296+(row+dz-3.5)*.018;
+        const x=(col+dx-5.5)*.015, z=-.296+(row+dz-4.5)*.015;
         pixels.push(x,surface(x,z)+.001,z);
       }
       triangles.push(i,i+1,i+2,i,i+2,i+3);

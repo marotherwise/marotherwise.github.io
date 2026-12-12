@@ -1,10 +1,13 @@
-import { contents } from "../../files/index.js?v=1213l";
-import { mail } from "../portfolio.js?v=1213m";
+import { smallMark, pixels, stampMark } from "../mark.js";
+import { contents } from "../../files/index.js?v=1214s";
+import { applyPrint, threshold } from "./print.js";
+import { mail } from "../portfolio.js?v=1215j";
 
 // Artwork and UI share the CRT's native 400 × 300 pixel grid.
+// Mark photo pixels for the CRT pass. Opaque windows and the cursor overwrite this flag.
+export const PHOTO_ALPHA=250, VIDEO_ALPHA=128;
 const ink="#000", paper="#fff", red="#f00";
 const inside=(p,r)=>r&&p.x>=r.x&&p.x<r.x+r.w&&p.y>=r.y&&p.y<r.y+r.h;
-const threshold=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 const dither=(x,y,v)=>threshold[(x&3)+4*(y&3)]<v;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
@@ -182,11 +185,66 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   text,measure,wrap,box,line,outline,model,language,toggleSound,toggleMusic,shutdown,
   storage,editor,drawEditor,reduced,listenToFile,diskMounted,ejectDisk}) {
   const recording=new Audio();
+  let player=null,videoSurface=null;
+  function syncPlayback(){
+    listenToFile(!recording.paused || (!!player && !player.video.paused));
+  }
+  function pauseVideo(){
+    player?.video.pause();
+  }
+  function closeVideo(win){
+    if(!player || player!==win)return;
+    const video=win.video;
+    player=null;
+    if(win.frameCallback!=null)video.cancelVideoFrameCallback(win.frameCallback);
+    videoSurface=null;
+    delete win.video;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    syncPlayback();
+  }
+  function toggleVideo(win){
+    const video=win.video;
+    if(!video.paused)return video.pause();
+    pauseFile();
+    video.muted=!state.soundOn;
+    win.preview=false;
+    if(video.error)video.load();
+    win.playFailed=false;
+    video.play().catch(error=>{
+      if(win.video===video && error.name!=="AbortError")win.playFailed=true;
+    });
+  }
+  function openVideo(win,url){
+    const video=document.createElement("video");
+    video.playsInline=true;
+    video.preload="auto";
+    video.src=url;
+    win.preview=true;
+    win.poster=new Image();
+    win.poster.src=new URL("../../assets/videos/sharp-preview.jpg",import.meta.url).href;
+    win.frameNumber=0;
+    if(video.requestVideoFrameCallback){
+      const decoded=()=>{
+        win.frameNumber++;
+        win.frameCallback=video.requestVideoFrameCallback(decoded);
+      };
+      win.frameCallback=video.requestVideoFrameCallback(decoded);
+    }
+    player=win;
+    win.video=video;
+    video.onplaying=video.onpause=video.onended=video.onerror=syncPlayback;
+  }
+  function syncVideoSound(){
+    if(player)player.video.muted=!state.soundOn;
+  }
   let failed=false, loading=false, requestedFile=null, clipURL=null, track=null;
   // Local static servers can ignore Range requests. A blob lets the browser
   // seek and resume the short recording even on those servers.
   async function playFile(file){
     pauseFile();
+    pauseVideo();
     track=file;
     if(clipURL&&!failed&&recording.dataset.file===file.url){
       recording.currentTime=0;
@@ -214,24 +272,28 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     requestedFile?.abort();
     loading=false;
     recording.pause();
-    listenToFile(false);
+    syncPlayback();
   }
   function toggleFile(){
     if(loading||!recording.paused)return pauseFile();
     if(failed||!recording.src||recording.dataset.file!==track.url)return playFile(track);
     failed=false;
+    pauseVideo();
     if(recording.error)recording.load();
     recording.play().catch(error=>{
       if(error.name!=="AbortError"){failed=error.name!=="NotAllowedError";pauseFile()}
     });
   }
-  recording.onplaying=()=>listenToFile(!recording.paused);
-  recording.onpause=recording.onended=()=>listenToFile(false);
+  recording.onplaying=recording.onpause=syncPlayback;
+  recording.onended=()=>{
+    syncPlayback();
+    if(recording.ended&&windows.some(win=>win.file===track))say("corny");
+  };
   recording.onerror=()=>{failed=true;pauseFile()};
   const ar=()=>state.L==="ar", tr=(en,arabic)=>ar()?arabic:en;
   const local=()=>strings[state.L];
   const windows=[], icons=["work","about","notes","contact","trash"];
-  const metrics={files:[305,214],work:[304,213],about:[296,166],notes:[302,185],contact:[314,250],mail:[328,250],
+  const metrics={files:[364,248],work:[304,213],about:[296,166],notes:[302,185],contact:[314,250],mail:[328,250],
     trash:[216,101],pc:[265,132],scratch:[303,195],p:[318,201],n:[294,184]};
   const wallpapers=[];
   let style=clamp(parseInt(storage("mo-wallpaper"),10)||0,0,2);
@@ -251,9 +313,8 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     if(shadow)box(x+shadow,y+shadow,w,h);
     box(x,y,w,h,paper);outline(x,y,w,h);
   }
-  function eye(x,y,k=1) {
-    ["001111100","011111110","111000111","111010111","111000111","011111110","001111100"]
-      .forEach((row,j)=>[...row].forEach((p,i)=>{if(p==="1")box(x+i*k,y+j*k,k,k,red)}));
+  function drawMark(x,y) {
+    pixels(smallMark,(i,j)=>box(x+i,y+j,1,1,red));
   }
   function mark(id,x,y,k=1,color=ink) {
     marks[id].forEach((row,j)=>{
@@ -302,7 +363,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   function boot(ms) {
     box(0,0,400,300,paper);
-    eye(182,94,4);
+    stampMark(ctx,183,93,2);
     center("marotherwise",200,150,18);
     outline(130,166,140,10);
     const progress=clamp((ms-160)/1900,0,1);
@@ -327,10 +388,12 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     menu=false;
     const existing=windows.find(w=>w.id===id);
     if(existing){focus(existing);sound.click();return}
-    const [width,height]=metrics[id.split(":")[0]]||metrics.about;
+    const videoURL=id.startsWith("p:") && projects[+id.slice(2)].video;
+    const [width,height]=videoURL?[376,246]:metrics[id.split(":")[0]]||metrics.about;
     const shift=windows.length%4*6;
-    const win={id,w:width,h:height,x:(333-width)/2+shift,y:30+shift,
+    const win={id,w:width,h:height,x:videoURL?Math.round((400-width)/2):((id==="files"?400:333)-width)/2+shift,y:30+shift,
       hits:[],t:performance.now()};
+    if(videoURL)openVideo(win,videoURL);
     fit(win);windows.push(win);focus(win);sound.open();
     say(id.startsWith("p:")?"p"+id.slice(2):id.startsWith("n:")?"note":id);
   }
@@ -340,6 +403,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     else ejectDisk();
   }
   function close(win) {
+    closeVideo(win);
     if(win.id==="files"){
       pauseFile();
       ejectDisk();
@@ -349,6 +413,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     windows.splice(windows.indexOf(win),1);tasks=[];drag=null;sound.close();
   }
   function hide(win) {
+    if(win===player)pauseVideo();
     if(win.id==="scratch")editor().blur();
     if(win.id==="mail")mail.blur();
     win.hidden=true;drag=null;sound.drop();
@@ -363,6 +428,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     sound.click();
   }
   function reset(){
+    closeVideo(player);
     if(windows.some(w=>w.id==="files"))ejectDisk();
     tasks=[];
     pauseFile();
@@ -388,7 +454,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     box(0,0,400,20,paper);box(0,19,400,1);
     const hot=menu||pointer.y<19&&pointer.x>=0&&pointer.x<118;
     if(hot)box(0,0,118,19);
-    eye(6,6);
+    drawMark(5,5);
     text("marotherwise",20,14,{s:12,w:700,c:hot?paper:ink,dir:"ltr"});
     for(let j=0;j<4;j++)box(107+j,8+j,7-j*2,1,hot?paper:ink);
     bar.push({x:0,y:0,w:118,h:20,fn:()=>{menu=true;menuIndex=-1;sound.menu()}});
@@ -446,7 +512,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       panel(x,y,16,12,0);box(x+2,y+2,12,7);
       if(type==="about"){
         box(x+5,y+3,1,2,paper);box(x+10,y+3,1,2,paper);box(x+6,y+6,4,1,paper);
-      }else eye(x+3,y+2);
+      }else drawMark(x+2,y+1);
       box(x+11,y+10,3,1,red);box(x+3,y+12,10,2);
     }else if(type==="trash"){
       panel(x+3,y+3,10,11,0);box(x+1,y+2,14,2);box(x+6,y,4,2,red);
@@ -480,7 +546,12 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     });
     box(375,282,1,15);
     tasks.push({x:375,y:279,w:25,h:21,fn:()=>{
-      mail.blur();if(active())windows.forEach(w=>{w.hidden=true;editor().blur()});
+      mail.blur();
+      if(active()){
+        pauseVideo();
+        editor().blur();
+        windows.forEach(w=>w.hidden=true);
+      }
       else windows.forEach(w=>w.hidden=false);
       sound.drop();
     }});
@@ -523,9 +594,11 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   // My Files: a floppy browser with a path bar, icon and list views, and a status line.
   const fileKind=entry=>entry.waveform?"audio":
-    entry.wallpaper!==undefined||/\.(png|webp|gif|jpe?g|avif)$/i.test(entry.name)?"picture":
+    entry.preview||entry.wallpaper!==undefined||/\.(png|webp|gif|jpe?g|avif)$/i.test(entry.name)?"picture":
     entry.url?"file":"text";
   const fileLabel=entry=>entry.waveform?entry[state.L]:entry.name;
+  // Keep numeric filenames and their extensions together in the Arabic layout.
+  const displayName=name=>ar()?"\u2066"+name+"\u2069":name;
   function fileType(entry){
     const kind=fileKind(entry);
     if(kind==="audio")return tr("Voice note","تسجيل صوتي");
@@ -545,8 +618,73 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   function picture(entry){
     if(entry.wallpaper!==undefined)return wallpapers[entry.wallpaper]??=landscape(entry.wallpaper);
-    if(entry.url&&!entry.image){entry.image=new Image();entry.image.src=entry.url}
+    if(entry.url&&!entry.image){entry.image=new Image();entry.image.src=entry.preview??entry.url}
     return entry.image;
+  }
+  // Keep previews visible while the selected original decodes.
+  let fullPhoto;
+  function viewerPicture(file){
+    const preview=picture(file);
+    if(!file.url)return preview;
+    const src=file.full??file.url;
+    if(fullPhoto?.src!==src){
+      fullPhoto=new Image();
+      fullPhoto.decoding="async";
+      fullPhoto.src=src;
+    }
+    return fullPhoto.complete&&fullPhoto.naturalWidth?fullPhoto:preview;
+  }
+
+  // The CRT uses this layer only under visible photo pixels. Cache the layout
+  // so moving the pointer doesn't upload a new 1600 × 1200 texture every frame.
+  const detail=4,photoLayer=document.createElement("canvas");
+  photoLayer.width=photoLayer.height=1;
+  let layout=[],photoVersion=0,slot=0;
+  const prints=new WeakMap();
+  function mediaLayer(){
+    if(photoLayer.width===1){
+      photoLayer.width=400*detail;photoLayer.height=300*detail;
+    }
+    return photoLayer.getContext("2d");
+  }
+  function printFrame(context,width,height){
+    const pixels=context.getImageData(0,0,width,height);
+    applyPrint(pixels,.66,PHOTO_ALPHA);
+    context.putImageData(pixels,0,0);
+  }
+  function drawSquare(entry,pic,x,y,size){
+    const side=Math.min(pic.width,pic.height);
+    const sx=(pic.width-side)/2,sy=(pic.height-side)*(entry.cropY??.5);
+    // Wallpapers are already pixel art. Crop only their file previews.
+    if(!entry.url){
+      ctx.drawImage(pic,sx,sy,side,side,x,y,size,size);
+      return;
+    }
+    let sizes=prints.get(pic);
+    if(!sizes)prints.set(pic,sizes=new Map());
+    let print=sizes.get(size);
+    if(!print){
+      print=document.createElement("canvas");
+      const res=size*detail;
+      print.width=print.height=res;
+      const c=print.getContext("2d");
+      c.imageSmoothingQuality="high";
+      c.fillStyle=paper;c.fillRect(0,0,res,res);
+      c.drawImage(pic,sx,sy,side,side,0,0,res,res);
+      printFrame(c,res,res);
+      sizes.set(size,print);
+    }
+    const prev=layout[slot];
+    if(prev?.print!==print||prev.x!==x||prev.y!==y){
+      const layer=mediaLayer();
+      layer.clearRect(x*detail,y*detail,print.width,print.height);
+      layer.drawImage(print,x*detail,y*detail);
+      layout[slot]={print,x,y};
+      photoVersion++;
+    }
+    slot++;
+    ctx.clearRect(x,y,size,size);
+    ctx.drawImage(print,x,y,size,size);
   }
   function clip(s,width,size,weight=700){
     if(measure(s,size,weight)<=width)return s;
@@ -564,9 +702,9 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       box(x+9,y+18,3,3);box(x+20,y+18,3,3);box(x+12,y+19,8,1);
       box(x+8,y+25,16,1);
     }else if(kind==="picture"){
-      panel(x+1,y+5,30,23,1);
+      panel(x-7,y-5,46,46,2);
       const pic=picture(entry);
-      if(pic?.width&&pic?.height)ctx.drawImage(pic,x+2,y+6,28,21);
+      if(pic?.width&&pic?.height)drawSquare(entry,pic,x-5,y-3,42);
       else mark("picture",x+9,y+10);
     }else{
       panel(x+6,y+1,21,29,1);
@@ -601,8 +739,14 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     if(file){
       chip(win,rtl?x+w-27:x+5,y+5,22,back,c=>chevron(from(16),y+13,rtl?1:-1,c));
       const room=w-44;
-      write(clip(fileLabel(file),room,12),rtl?x+8:x+34,y+18,room,12,700);
-    }else text("A:\\",rtl?x+w-10:x+10,y+18,{s:12,w:700,a:rtl?"right":"left",dir:"ltr"});
+      write(displayName(clip(fileLabel(file),room,12)),rtl?x+8:x+34,y+18,room,12,700);
+    }else{
+      const left=rtl?x+58:x+6,drive=rtl?x+w-32:x+14;
+      outline(left,y+4,w-64,19);
+      box(drive,y+10,18,7);box(drive+3,y+12,12,1,paper);box(drive+13,y+14,4,2,red);
+      write(tr("3½ Floppy (A:)","القرص المرن (A:)"),rtl?left+8:left+35,y+17,w-108,11,700);
+      text("A:\\",rtl?left+8:left+w-72,y+17,{s:11,w:700,a:rtl?"left":"right",dir:"ltr"});
+    }
     box(x,y+27,w,1);
     if(file)return;
     [["grid",rtl?x+6:x+w-50],["list",rtl?x+28:x+w-28]].forEach(([view,bx])=>{
@@ -635,7 +779,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       text((page+1)+" / "+pages,mid,sy+14,{s:10,w:700,a:"center",dir:"ltr"});
       chip(win,mid+20,sy+2,18,()=>turn(rtl?-1:1),c=>chevron(mid+29,sy+10,1,c));
     }
-    const status=info?fileLabel(info)+"  ·  "+fileNote(info):
+    const status=info?displayName(fileLabel(info))+"  ·  "+fileNote(info):
       tr(contents.length+(contents.length===1?" item":" items"),"عدد الملفات  "+contents.length);
     write(clip(status,room,10,600),rtl?x+w-8-room:x+8,sy+13,room,10,600);
   }
@@ -677,17 +821,26 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     }
     if(file){
       if(fileKind(file)==="picture"){
-        const pic=picture(file);
+        const pic=viewerPicture(file);
         if(pic?.width&&pic?.height){
-          const scale=Math.min((w-30)/pic.width,(h-76)/pic.height);
-          const pw=Math.round(pic.width*scale),ph=Math.round(pic.height*scale);
-          const px=x+Math.round((w-pw)/2),py=y+30+Math.round((h-64-ph)/2);
-          panel(px-2,py-2,pw+4,ph+4);
-          ctx.drawImage(pic,px,py,pw,ph);
+          box(x,y+28,w,h-57);
+          const size=Math.min(w-8,h-65);
+          drawSquare(file,pic,x+Math.round((w-size)/2),y+28+Math.round((h-57-size)/2),size);
         }else center(pic?.complete?tr("Preview unavailable","المعاينة غير متاحة"):tr("Loading…","جارٍ التحميل"),x+w/2,y+h/2);
         const bx=ar()?x+10:x+w-129;
-        if(file.url)button(win,bx,y+h-29,119,tr("Open original","فتح الأصل"),file.url,true);
-        else button(win,bx,y+h-29,119,tr("Set wallpaper","تعيين الخلفية"),()=>{
+        if(file.url){
+          button(win,bx,y+h-25,119,tr("Open original","فتح الأصل"),file.url,true);
+          const photos=contents.filter(p=>p.url&&fileKind(p)==="picture");
+          const index=photos.indexOf(file),mid=ar()?x+w-60:x+60;
+          if(photos.length>1){
+            for(const d of [-1,1]){
+              const cx=mid+38*d;
+              const next=(index+(ar()?-d:d)+photos.length)%photos.length;
+              chip(win,cx-12,y+h-23,24,()=>change(photos[next]),c=>chevron(cx,y+h-15,d,c));
+            }
+            text((index+1)+" / "+photos.length,mid,y+h-11,{s:11,w:700,a:"center",dir:"ltr"});
+          }
+        }else button(win,bx,y+h-25,119,tr("Set wallpaper","تعيين الخلفية"),()=>{
           style=file.wallpaper;storage("mo-wallpaper",String(style));back();
         },true);
       }else{
@@ -699,7 +852,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       return;
     }
     const view=win.view??=storage("mo-files-view")==="list"?"list":"grid";
-    const per=view==="grid"?8:5, pages=Math.max(1,Math.ceil(contents.length/per));
+    const per=view==="grid"?10:Math.floor((h-67)/21), pages=Math.max(1,Math.ceil(contents.length/per));
     const page=win.page=Math.min(win.page??0,pages-1);
     let info=null;
     if(view==="list"){
@@ -710,21 +863,25 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     contents.slice(page*per,page*per+per).forEach((entry,i)=>{
       const action=openEntry(entry,change);
       if(view==="grid"){
-        const cw=Math.floor(w/4),col=i%4,row=Math.floor(i/4);
-        const cx=ar()?x+w-(col+1)*cw:x+col*cw,cy=y+32+row*68;
-        const hit=actionHit({x:cx+2,y:cy,w:cw-4,h:66},action);
+        const cw=Math.floor(w/5),rh=Math.floor((h-50)/2),col=i%5,row=Math.floor(i/5);
+        const cx=ar()?x+w-(col+1)*cw:x+col*cw,cy=y+29+row*rh;
+        const hit=actionHit({x:cx+2,y:cy,w:cw-4,h:rh-1},action);
         const hot=active()===win&&(inside(pointer,hit)&&!menu||win.keyboardIndex===win.hits.length);
         if(hot)info=entry;
         const ix=cx+Math.floor((cw-32)/2);
-        if(hot)box(ix-4,cy,40,38,red);
-        fileIcon(entry,ix,cy+3,hot?red:paper);
-        let lines=wrap(fileLabel(entry),cw-10,10,700);
+        if(hot)outline(ix-10,cy+3,52,52,red);
+        fileIcon(entry,ix,cy+11,paper);
+        const name=fileLabel(entry),room=cw-6;
+        const size=measure(name,10,700)>room?9:10;
+        let lines=wrap(name,room,size,700);
         if(lines.length>2)lines=[lines[0],lines.slice(1).join(" ")];
         lines.slice(0,2).forEach((s,j)=>{
-          const shown=clip(s,cw-10,10);
-          const lw=Math.min(cw-2,Math.ceil(measure(shown,10,700))+10);
-          if(hot)box(cx+Math.floor((cw-lw)/2),cy+41+j*12,lw,13);
-          center(shown,cx+cw/2,cy+51+j*12,10,hot?paper:ink);
+          const ext=s.match(/\.[a-z0-9]+$/i)?.[0]??"";
+          const shown=ext&&measure(s,size,700)>room?
+            clip(s.slice(0,-ext.length),room-measure(ext,size,700),size)+ext:clip(s,room,size);
+          const lw=Math.min(cw-2,Math.ceil(measure(shown,size,700))+8);
+          if(hot)box(cx+Math.floor((cw-lw)/2),cy+57+j*12,lw,13);
+          center(displayName(shown),cx+cw/2,cy+67+j*12,size,hot?paper:ink);
         });
         win.hits.push(hit);
       }else{
@@ -733,10 +890,12 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
         const hot=active()===win&&(inside(pointer,hit)&&!menu||win.keyboardIndex===win.hits.length);
         if(hot){info=entry;box(x,ry,w,21)}
         const fg=hot?paper:ink,kind=fileKind(entry);
-        mark(kind==="audio"?"audio":kind==="picture"?"picture":"document",ar()?x+w-24:x+10,ry+4,1,fg);
+        const photo=kind==="picture"&&picture(entry);
+        if(photo?.width)drawSquare(entry,photo,ar()?x+w-24:x+8,ry+2,16);
+        else mark(kind==="audio"?"audio":kind==="picture"?"picture":"document",ar()?x+w-24:x+10,ry+4,1,fg);
         const type=fileType(entry),tw=Math.ceil(measure(type,10,600));
         const room=w-70-tw;
-        write(clip(fileLabel(entry),room,11),ar()?x+30+tw+10:x+30,ry+15,room,11,700,fg);
+        write(displayName(clip(fileLabel(entry),room,11)),ar()?x+30+tw+10:x+30,ry+15,room,11,700,fg);
         text(type,ar()?x+24:x+w-24,ry+15,{s:10,a:ar()?"left":"right",c:fg});
         const tip=ar()?x+8:x+w-10,d=ar()?1:-1;
         if(hit.url)arrow(ar()?x+7:x+w-15,ry+7,red);
@@ -747,6 +906,67 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     });
     filesHeader(win,x,y,w,null,back);
     filesStatus(win,x,y,w,h,info,page,pages);
+  }
+  function drawVideo(win,x,y,width){
+    const {video}=win;
+    const height=Math.round(width*9/16);
+    const failed=video.error || win.playFailed;
+    const toggle=()=>toggleVideo(win);
+    const duration=Number.isFinite(video.duration)?video.duration:0;
+    const at=win.preview?0:video.currentTime;
+    const controls=y+height;
+    box(x,y,width,height+21,ink);
+    const poster=win.preview && win.poster.naturalWidth>0;
+    if(failed || (!poster && video.readyState<2)){
+      center(failed?tr("Retry","إعادة المحاولة"):tr("Loading…","جارٍ التحميل"),x+width/2,y+height/2,11,paper);
+    }else{
+      // The CRT shader samples the video only where this mask stays visible.
+      const stamp=win.frameCallback==null?video.currentTime:win.frameNumber;
+      videoSurface={source:poster?win.poster:video,stamp:poster?0:stamp,x,y,width,height};
+      ctx.clearRect(x,y,width,height);
+      box(x,y,width,height,"rgba(0,0,0,"+VIDEO_ALPHA/255+")");
+    }
+    const right=x+width;
+    const play={x,y:controls,w:23,h:21,fn:toggle};
+    const expand={x:right-22,y:controls,w:22,h:21,fn:()=>{
+      win.expanded=!win.expanded;
+      win.keyboardIndex=undefined;
+    }};
+    const hot=hit=>active()===win && !menu && inside(pointer,hit);
+    box(x,controls,width,21,paper);
+    outline(x,y,width,height+21);
+    box(x,controls,width,1);
+    box(x+22,controls,1,21);
+    box(right-23,controls,1,21);
+    box(x+1,controls+1,21,19,hot(play)?ink:red);
+    if(video.paused){
+      for(let i=0;i<6;i++)box(x+9+i,controls+5+i,1,11-2*i,paper);
+    }else{
+      box(x+7,controls+5,3,11,paper);
+      box(x+13,controls+5,3,11,paper);
+    }
+    const start=x+30,span=width-117;
+    const elapsed=duration?at/duration:0;
+    box(start,controls+10,span,1);
+    box(start,controls+9,Math.round(span*elapsed),3,red);
+    box(start+Math.round((span-5)*elapsed),controls+6,5,9);
+    const clock=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+    text(clock(at)+" / "+clock(duration),right-55,controls+14,{s:10,w:700,a:"center",dir:"ltr"});
+    const color=hot(expand)?red:ink;
+    for(const dx of [-1,1])for(const dy of [-1,1]){
+      const offset=win.expanded?2:6;
+      const cx=right-12+dx*offset,cy=controls+10+dy*offset;
+      const direction=win.expanded?1:-1;
+      line(cx,cy,cx+dx*direction*4,cy,color);
+      line(cx,cy,cx,cy+dy*direction*4,color);
+    }
+    win.hits.push({x,y,w:width,h:height,fn:toggle},play,expand);
+    win.hits.push({x:start,y:controls,w:span,h:21,fn:p=>{
+      if(p===true)return toggle();
+      if(!duration)return;
+      win.preview=false;
+      video.currentTime=duration*clamp((p.x-start)/span,0,1);
+    }});
   }
   function content(win,x,y,w,h,time) {
     const {id}=win, messages=local(),lang=state.L;
@@ -764,14 +984,31 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       if(!work)button(win,ar()?x+w-120:margin,y+h-29,108,tr("Open Notepad","افتح الدفتر"),()=>open("scratch"),true);
     } else if(id.startsWith("p:")) {
       const index=+id.slice(2),entry=projects[index],[title,meta,copy]=entry[lang];
-      const radius=Math.min(w*.2,(h-40)*.5), cx=ar()?x+w-radius-5:x+radius+5;
-      model(entry.m,cx,y+(h-30)/2,radius,(reduced?.36:(time-win.t)*.00068)+(pointer.seen?(pointer.x-200)*.01:0),
-        .35+(pointer.seen?(pointer.y-150)*.004:0));
-      const tx=ar()?margin:x+radius*2+12,tw=w-radius*2-24;
-      write(title,tx,y+26,tw,14,700);
-      write(meta,tx,y+43,tw,11,600);
-      box(tx,y+52,tw,1);
-      paragraph(copy,tx,y+71,tw);
+      const yaw=(reduced?.36:(time-win.t)*.00068)+(pointer.seen?(pointer.x-200)*.01:0);
+      const pitch=.35+(pointer.seen?(pointer.y-150)*.004:0);
+      if(win.expanded){
+        const width=Math.floor((h-23)*16/9);
+        return drawVideo(win,x+Math.floor((w-width)/2),y+1,width);
+      }
+      if(win.video){
+        const videoWidth=Math.round((h-105)*16/9);
+        const bookWidth=w-videoWidth-24;
+        const bookX=ar()?x+w-12-bookWidth/2:margin+bookWidth/2;
+        model(entry.m,bookX,y+56,49,yaw,pitch);
+        center(title,bookX,y+118,14);
+        center(meta,bookX,y+135,11);
+        drawVideo(win,ar()?margin:x+w-videoWidth-12,y+8,videoWidth);
+        paragraph(copy,margin,y+h-61,wide);
+      }else{
+        const radius=Math.min(w*.2,(h-40)*.5);
+        const cx=ar()?x+w-radius-5:x+radius+5;
+        model(entry.m,cx,y+(h-30)/2,radius,yaw,pitch);
+        const tx=ar()?margin:x+radius*2+12,tw=w-radius*2-24;
+        write(title,tx,y+26,tw,14,700);
+        write(meta,tx,y+43,tw,11,600);
+        box(tx,y+52,tw,1);
+        paragraph(copy,tx,y+71,tw);
+      }
       button(win,margin,y+h-29,74,messages.work,()=>{close(win);open("work")});
       const dest=entry.target==="repo"?"GitHub":entry.target==="store"?tr("Chrome Store","متجر كروم"):tr("Open app","افتح التطبيق");
       button(win,x+w/2-61,y+h-29,122,dest,entry.url,true);
@@ -815,6 +1052,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
         try {
           await navigator.clipboard.writeText(contact.email);
           win.feedback={time:performance.now(),title:messages.copied};sound.copy();
+          if(state.L==="en" && active()===win)say("copied");
         }catch{
           win.feedback={time:performance.now(),title:tr("Unavailable","غير متاح")};sound.error();
         }
@@ -873,8 +1111,12 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     ctx.restore();
   }
   function draw(time) {
+    videoSurface=null;
+    slot=0;
     desktop();
     for(const win of top().reverse())if(!win.hidden)drawWindow(win,time);
+    layout.length=slot;
+    if(!windows.some(win=>win.file?.url&&!win.file.waveform))fullPhoto=null;
     taskbar();toolbar();
   }
   function down(p) {
@@ -957,6 +1199,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     }
     return false;
   }
-  return {eject,pauseFile,toggleFile,draw,boot,down,move,up,open,close,active,key,reset,mailKey,mail,
-    get menu(){return menu}};
+  return {toggleVideo,syncVideoSound,eject,pauseFile,toggleFile,draw,boot,down,move,up,open,close,active,key,reset,mailKey,mail,
+    get videoSurface(){return videoSurface},
+    photoLayer,get photoVersion(){return photoVersion},get menu(){return menu}};
 }

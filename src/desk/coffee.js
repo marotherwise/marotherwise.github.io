@@ -63,17 +63,30 @@ export function createCoffee(mug, liquid, hooks) {
   const mouth=start.clone().set(-.16,5.63,2.72);
   const restLip=start.clone().add(pivot), lip=start.clone(), offset=start.clone();
   let remaining=servings, action=null, level=1, lastLevel=-1, lastAngle=-1;
-  function begin(time) {
+  function begin(time, idle=false) {
     if(action)return;
     const refill=remaining===0;
-    action={time,refill,lifted:false,sipped:false,returning:false,landed:false};
+    action={time,idle,refill,lifted:false,sipped:false,returning:false,landed:false};
     if(refill)hooks.pour();
-    else hooks.reach(remaining===servings);
+    else if(!idle)hooks.reach(remaining===servings);
+  }
+  function interruptIdle(time) {
+    if(!action?.idle)return;
+    action.idle=false;
+    // Retrace the reach before the sip, or finish putting the cup down afterwards.
+    action.interrupted=time;
+    action.progress=action.elapsed ?? 0;
+    action.reverse=!action.sipped;
   }
   function update(time) {
     let frame=0,angle=0;
     if(action) {
-      const t=Math.max(0,(time-action.time)*.001);
+      let t=Math.max(0,(time-action.time)*.001);
+      if(action.interrupted!=null){
+        const delta=Math.max(0,time-action.interrupted)*.001;
+        t=Math.max(0,action.progress+delta*(action.reverse ? -2 : 1.8));
+      }
+      action.elapsed=t;
       if(action.refill) {
         level=ease(t/1.45);
         if(t>=1.45) {
@@ -113,7 +126,10 @@ export function createCoffee(mug, liquid, hooks) {
           action.landed=true;
           if(t<4.71)hooks.land(level);
         }
-        if(t>=4.71) {
+        if(action.reverse && t===0) {
+          if(action.lifted)hooks.land(level);
+          action=null;
+        } else if(t>=4.71) {
           remaining--;
           action=null;
           if(!remaining)hooks.empty();
@@ -126,7 +142,7 @@ export function createCoffee(mug, liquid, hooks) {
     }
     return frame;
   }
-  return {begin,update,get level(){return level},get drinking(){return !!action&&!action.refill}};
+  return {begin,update,interruptIdle,get canSip(){return !action && remaining>1},get level(){return level},get drinking(){return !!action&&!action.refill}};
 }
 
 // Build a short mono foley sample on demand. Turbulent air through the lips,

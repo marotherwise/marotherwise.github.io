@@ -2,7 +2,7 @@ const github = "https://github.com/marotherwise";
 
 export const projects = [
   {
-    m: 0, icon: "sharp", target: "repo", url: github + "/sharp",
+    m: 0, icon: "sharp", video: new URL("../assets/videos/sharp-desk.mp4", import.meta.url).href, target: "repo", url: github + "/sharp",
     en: ["Sharp", "Windows · Notes", "Write in Markdown and see it take shape as you type. Notes save locally."],
     ar: ["Sharp", "ويندوز · ملاحظات", "اكتب بصيغة ماركداون وشاهد التنسيق أثناء الكتابة. تُحفظ ملاحظاتك على جهازك."],
   },
