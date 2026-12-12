@@ -4,7 +4,7 @@
 
 my portfolio, but it's my desk.
 
-[![live](https://img.shields.io/badge/live-marotherwise.github.io-d63422?style=flat-square&labelColor=111311)](https://marotherwise.github.io/)
+[![live](https://img.shields.io/badge/live-marotherwise.com-d63422?style=flat-square&labelColor=111311)](https://marotherwise.com/)
 [![three.js](https://img.shields.io/badge/three.js-r187-e2e8de?style=flat-square&labelColor=111311)](https://threejs.org/)
 [![no build](https://img.shields.io/badge/build-none-e2e8de?style=flat-square&labelColor=111311)](#running-it)
 [![languages](https://img.shields.io/badge/lang-en%20%7C%20ar-e2e8de?style=flat-square&labelColor=111311)](#)
