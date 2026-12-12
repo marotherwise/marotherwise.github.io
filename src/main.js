@@ -1,5 +1,5 @@
 const canvas = document.getElementById("gl");
-// Phones get a plain page; ?desk opens the 3D desk anyway.
+// Phones get the pocket desk; ?desk opens the 3D desk anyway.
 const phone = matchMedia("(pointer: coarse)").matches
   && Math.min(screen.width, screen.height) < 700
   && !new URLSearchParams(location.search).has("desk");
@@ -53,5 +53,5 @@ window.addEventListener("wheel", event => {
 window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && ["+", "=", "-", "0"].includes(event.key)) event.preventDefault();
 });
-if (phone) import("./mobile.js?v=1214e").catch(unavailable);
+if (phone) import("./mobile.js?v=1215s").catch(unavailable);
 else import("./desk.js?v=1215r").catch(unavailable);
