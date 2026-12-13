@@ -1,3 +1,6 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local video tooling, kept out of the served site
+files/video-project/

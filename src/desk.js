@@ -69,41 +69,6 @@ import {
   WebGLRenderTarget,
   WebGLRenderer,
 } from "./vendor/three.js";
-function defineGetters(target, getters) {
-  for (var key in getters)
-    Object.defineProperty(target, key, {
-      get: getters[key],
-      enumerable: true,
-    });
-}
-var screenApi = {};
-defineGetters(screenApi, {
-  FH: () => SCREEN_H,
-  FW: () => SCREEN_W,
-  LINES: () => voiceLines,
-  S: () => strings,
-  SC: () => SCREEN_SCALE,
-  SFX: () => sfx,
-  audio: () => ensureAudio,
-  dialogState: () => getCurrentLine,
-  fb: () => screenCanvas,
-  frame: () => drawScreen,
-  key: () => screenKey,
-  mouse: () => pointer,
-  musicStart: () => startMusic,
-  onLang: () => languageListeners,
-  onSay: () => lineListeners,
-  openFromDesk: () => openFromDesk,
-  openWin: () => openApp,
-  pointer: () => screenPointer,
-  power: () => setPower,
-  reboot: () => restart,
-  say: () => say,
-  st: () => state,
-  switchLang: () => toggleLanguage,
-  toggleMusic: () => toggleMusic,
-  toggleSound: () => toggleSound,
-});
 var SCREEN_W = 400;
 var SCREEN_H = 300;
 var SCREEN_SCALE = 1;
@@ -308,10 +273,6 @@ var voiceLines = {
     en: "What was I gonna do?",
     ar: "وش كنت بسوي؟",
   },
-  drag: {
-    en: "A little to the left… there.",
-    ar: "شوي لليسار... إِيه، كذا.",
-  },
   toAr: {
     en: "خليني أرجع للعربي.",
     ar: "خليني أرجع للعربي.",
@@ -325,10 +286,6 @@ var voiceLines = {
   pc: {
     en: "How old is this thing now?",
     ar: "كم صار عمره الحين؟",
-  },
-  eye: {
-    en: "Why did I put an eye there?",
-    ar: "وش جاب العين هنا؟",
   },
   off: {
     en: "Yeah… that's enough for today.",
@@ -2856,7 +2813,7 @@ function adjustPlaybackResolution(focused, playing) {
   if (next < ratio - .05) previewRatio = next;
 }
 function render() {
-  const fixedView = view === 1 && deskUI.videoSurface && inspectView < .001 && !window.__mo?.cam;
+  const fixedView = view === 1 && deskUI.videoSurface && inspectView < .001;
   adjustPlaybackResolution(fixedView, deskUI.videoSurface?.source.paused === false);
   if (((screenSheen.visible = !renderStyle.mode), !renderStyle.mode)) {
     cachedRoom = false;
@@ -3122,10 +3079,6 @@ function frame(i) {
     s,
     Math.max(smoothstep(0.8, 0.98, view), easeInOutCubic(hoverZoom), easeInOutCubic(inspectView)),
   );
-  if (window.__mo && window.__mo.cam) {
-    camera.position.set(...window.__mo.cam[0]);
-    camera.lookAt(...window.__mo.cam[1]);
-  }
   render();
   diskAudio?.update();
   coffeeAudio?.update();
@@ -3203,32 +3156,6 @@ document.querySelectorAll("#srnav button").forEach((button) => {
 resize();
 readScroll();
 updateControls();
-window.__mo = {
-  at(i, t, e) {
-    let n = {
-      floppy: floppyRig,
-      eject: ejectButton,
-      lamp: lamp.userData.head,
-      mug: mug,
-      mouse: mouseRig,
-      keyboard: keyboardCase,
-      note: note,
-      portrait,
-      power: powerButton,
-      screen: screenMesh,
-    }[i];
-    let s = vec3();
-    return (
-      i === "screen"
-        ? (s.set((t - 0.5) * 2.72, (0.5 - e) * 2.04, 0.07), screenMesh.localToWorld(s))
-        : n.getWorldPosition(s),
-      s.project(camera),
-      [((s.x + 1) / 2) * innerWidth, ((1 - s.y) / 2) * innerHeight]
-    );
-  },
-  os: screenApi,
-  style: renderStyle,
-};
 Promise.all([
   document.fonts
     ? Promise.all([
