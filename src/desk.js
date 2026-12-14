@@ -9,14 +9,14 @@ import { atMark, stampMark } from "./mark.js?v=1216w";
 import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
 import { applyPrint, threshold } from "./desk/print.js";
 import { drawProject } from "./models/project-models.js?v=1216w";
-import { createDeskAssets } from "./desk/assets.js?v=1218zu";
+import { createDeskAssets } from "./desk/assets.js?v=1218zv";
 import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1216w";
 import { keyboardLayout } from "./desk/input.js";
-import { createHands } from "./desk/hands.js?v=1218zu";
+import { createHands } from "./desk/hands.js?v=1218zv";
 import { createIdleMotion } from "./desk/idle.js?v=1215o";
 import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
 import { createGlasses } from "./desk/glasses.js?v=1216w";
-import { createButtonPress } from "./desk/press.js?v=1218zu";
+import { createButtonPress } from "./desk/press.js?v=1218zv";
 import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
 import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1217k";
 import {
@@ -2207,11 +2207,13 @@ function animateHands(time, dt, disk, cover, idlePose) {
   }
   for (const key of held.values()) activeFingers[key.side][key.finger] = key;
   // The right hand lives on the mouse. It only crosses to the keyboard for
-  // keys on the right half and stays a moment between keystrokes.
+  // keys on the right half and stays a moment between keystrokes, unless
+  // the mouse moves, scrolls or clicks: then it goes straight back.
   const typing = activeFingers.R.some(Boolean);
   if (typing) rightUntil = time + 1200;
+  const mousing = performance.now() < mouseUntil;
   const onMouse =
-    coffee.drinking || mouseHeld || mouseMotion.busy || (!typing && time >= rightUntil);
+    coffee.drinking || mouseHeld || mouseMotion.busy || (!typing && (mousing || time >= rightUntil));
   if (disk || cover?.lift || gift) {
     for (const key of activeFingers.L) if (key) keyDepth(key, 0);
     activeFingers.L.fill(null);
