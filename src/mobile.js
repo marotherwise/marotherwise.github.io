@@ -1,8 +1,8 @@
 import { marks } from "./desk/marks.js?v=1216w";
 import { landscape } from "./desk/landscape.js";
 import { stampAvatar } from "./mark.js?v=1216w";
-import { projects, contact, composeMessage } from "./portfolio.js?v=1217e";
-import { contents } from "../files/index.js?v=1216w";
+import { projects, contact, composeMessage } from "./portfolio.js?v=1218zz";
+import { contents } from "../files/index.js?v=1218zz";
 
 const root = document.documentElement;
 const store = (key, value) => {
@@ -97,13 +97,13 @@ page.append(sky, nav);
 const about = panel("about", "About", "عنّي");
 about.append(
   both("h1", "Omar Alhami", "عمر"),
-  both("strong", "building things, thinking otherwise.", "أبني أشياء، وأفكّر على نحو آخر.", {class:"tagline"}),
+  both("strong", "building things, thinking otherwise.", "أبني أشياء وأفكّر على نحو آخر", {class:"tagline"}),
   both("p", "Hey, this is my desk. Most of my apps started as something I needed myself. I build mostly open source, so anyone can use them too.",
-    "أهلًا، هذا مكتبي. أغلب تطبيقاتي بدأت كشيء احتجته بنفسي. أبنيها مفتوحة المصدر في الغالب، ليستفيد منها الجميع."),
-  el("p", {class:"place"}, icon("pin"), both("span", "Mecca, Saudi Arabia", "مكة، السعودية")),
+    "أهلًا هذا مكتبي أغلب تطبيقاتي بدأت كشيء احتجته بنفسي أبنيها مفتوحة المصدر في الغالب ليستفيد منها الجميع"),
+  el("p", {class:"place"}, icon("pin"), both("span", "Mecca, Saudi Arabia", "مكة السعودية")),
   el("a", {class:"note",href:"?desk"},
     el("img", {src:"assets/og.jpg",alt:""}),
-    el("div", {}, both("strong","I wish you could see this on desktop.","كنت أتمنى تشوفه على الكمبيوتر."),
+    el("div", {}, both("strong","I wish you could see this on desktop.","كنت أتمنى تشوفه على الكمبيوتر"),
       both("span","Open the desk anyway ↗","افتح المكتب على أي حال ↗"))));
 
 const work = panel("work","Work","أعمالي");
@@ -172,7 +172,7 @@ files.append(gallery);
 const reach = panel("contact","Contact","تواصل");
 const write = both("button","Write to Omar","اكتب لعمر",{type:"button",class:"action"});
 write.onclick = () => composeMessage(root.lang);
-reach.append(both("p","I’ll reply, I promise.","أوعدك أرد عليك."),write,
+reach.append(both("p","I’ll reply, I promise.","أوعدك أرد عليك"),write,
   el("a",{href:"mailto:"+contact.email,dir:"ltr",class:"email"},contact.email));
 for(const profile of contact.profiles) {
   reach.append(el("a",{...external(profile.url),class:"profile"},el("strong",{},icon(profile.id),profile.name),

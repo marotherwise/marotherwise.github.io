@@ -4,7 +4,7 @@ export const sharedFiles = [
   // Order: text, images, audio, video.
   { name:"SECRET.TXT",
     en:"Just a little secret: wear the glasses by the lamp to make the text easier to read.",
-    ar:"سر صغير بس: البس النظارة اللي جنب الأباجورة عشان يصير الخط أوضح." },
+    ar:"سر صغير بس: البس النظارة اللي جنب الأباجورة عشان يصير الخط أوضح" },
   { name:"baby me 2005.jpeg", preview:"2005.jpg", cropY:0.12 },
   { name:"im a hacker now.png", preview:"h4x0.jpg", cropY:0.15 },
   { name:"it looks yummy.jpeg", preview:"yummy.jpg" },

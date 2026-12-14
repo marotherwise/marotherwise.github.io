@@ -1,10 +1,10 @@
 import { marks } from "./marks.js?v=1216w";
-import { createCinema } from "./cinema.js?v=1217m";
+import { createCinema } from "./cinema.js?v=1218zz";
 import { smallMark, pixels, stampAvatar, smallAvatar } from "../mark.js?v=1216w";
-import { contents } from "../../files/index.js?v=1216w";
+import { contents } from "../../files/index.js?v=1218zz";
 import { landscape } from "./landscape.js";
 import { applyPrint } from "./print.js";
-import { mail } from "../portfolio.js?v=1217k";
+import { mail } from "../portfolio.js?v=1218zz";
 
 // Artwork and UI share the CRT's native 400 × 300 pixel grid.
 // Mark photo pixels for the CRT pass. Opaque windows and the cursor overwrite this flag.
@@ -878,11 +878,11 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     } else if(id==="about"||id==="pc") {
       const about=id==="about";
       icon("about",ar()?x+w-43:margin,y+12);
-      write(about?tr("Omar Alhami","عمر"):messages.pcTitle,x+53,y+30,w-106,14,700);
+      write(about?tr("Omar Alhami","عمر الحامي"):messages.pcTitle,x+53,y+30,w-106,14,700);
       paragraph(about?messages.aboutTxt:messages.pcTxt,margin,y+56,wide);
       if(about){
         // The city sits quietly at the foot of the window, after a small red pin.
-        const place=tr("Mecca, Saudi Arabia","مكة، السعودية");
+        const place=tr("Mecca, Saudi Arabia","مكة السعودية");
         for(let i=margin;i<x+w-12;i+=2)box(i,y+h-34,1,1);
         const pin=ar()?x+w-17:margin;
         [".rrr.","rr.rr","rr.rr","rrrrr",".rrr.","..r.."].forEach((row,j)=>{
@@ -902,7 +902,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       field("email",y+21,26,tr("Your email","بريدك الإلكتروني"));
       const bw=Math.floor((wide-8)/3);
       mail.templates.forEach((t,i)=>button(win,margin+(ar()?2-i:i)*(bw+4),y+53,bw,t[lang][0],()=>mail.select(i,lang)));
-      field("message",y+80,h-132,tr("Write a message…","اكتب رسالة…"));
+      field("message",y+80,h-132,tr("Write a message…","اكتب رسالة"));
       write(tr("Email and message via FormSubmit","البريد والرسالة عبر FormSubmit"),margin,y+h-37,wide,10);
       write(mail.feedback,ar()?margin+85:margin,y+h-14,wide-85,10,600);
       button(win,ar()?margin:x+w-91,y+h-29,79,mail.busy?"…":tr("Send","إرسال"),()=>mail.submit(),true);
@@ -910,7 +910,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       // A short note, the address with its own Copy, one Write button, then
       // the profiles as four quiet tiles.
       write(tr("Say hi","سلّم عليّ"),margin,y+26,wide,14,700);
-      write(tr("I’ll reply, I promise.","أوعدك أرد عليك."),margin,y+43,wide,11);
+      write(tr("I’ll reply, I promise.","أوعدك أرد عليك"),margin,y+43,wide,11);
       outline(margin,y+53,wide,27);
       const copyX=ar()?margin+3:x+w-77;
       const mailX=ar()?x+w-21-measure(contact.email,12,700):margin+9;
@@ -925,7 +925,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
           win.feedback={time:performance.now(),title:tr("Unavailable","غير متاح")};sound.error();
         }
       });
-      button(win,margin,y+87,wide,tr("Write to Omar","اكتب لعمر"),()=>open("mail"),true);
+      button(win,margin,y+87,wide,tr("Write to Omar","أرسل لي رسالة"),()=>open("mail"),true);
       const label=messages.elsewhere,half=measure(label,10,700)/2+8;
       for(let i=margin;i<x+w-12;i+=2)if(Math.abs(i-(x+w/2))>half)box(i,y+126,1,1);
       center(label,x+w/2,y+130,10);
@@ -945,7 +945,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       drawEditor(win,x,y,w,h-28);
       box(x,y+h-28,w,1);
       write(tr("Characters","الأحرف")+"  "+editor().value.length,margin,y+h-10,w-120,10);
-      button(win,x+w-89,y+h-24,83,tr("Save .txt","حفظ .txt"),()=>{
+      button(win,x+w-89,y+h-24,83,tr("Save .txt","حفظ txt"),()=>{
         const a=document.createElement("a");
         a.href=URL.createObjectURL(new Blob([editor().value],{type:"text/plain;charset=utf-8"}));
         a.download="notepad.txt";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);

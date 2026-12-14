@@ -115,10 +115,10 @@ export function createCinema({ctx,box,outline,line,text,center,panel,tr,inside,p
     box(75,161,3,3,red);box(67,167,21,2,red);box(91,167,5,2,red);
     center(failed?tr("Disk hiccup!","القرص علّق!"):tr("Heads up!","تنبيه!"),229,114,16);
     if(failed){
-      center(tr("The film couldn't load.","ما قدرنا نشغّل الفيلم."),229,135,11);
-      center(tr("Blow on the disk and try again.","انفخ في القرص وجرّب مرّة ثانية."),229,150,11);
+      center(tr("The film couldn't load.","ما قدرنا نشغّل الفيلم"),229,135,11);
+      center(tr("Blow on the disk and try again.","انفخ في القرص وجرّب مرّة ثانية"),229,150,11);
     }else{
-      center(tr("This film has flashing lights.","الفيلم فيه أضواء وامضة."),229,138,11);
+      center(tr("This film has flashing lights.","الفيلم فيه أضواء وامضة"),229,138,11);
       center(tr("3:07","٣:٠٧"),229,158,10,red);
     }
     choice(cancel,tr("Not now","مو الحين"),!yes);
@@ -131,7 +131,7 @@ export function createCinema({ctx,box,outline,line,text,center,panel,tr,inside,p
     if(ready){
       ctx.clearRect(0,37,400,225);
       box(0,37,400,225,"rgba(0,0,0,"+videoAlpha/255+")");
-    }else center(tr("Reading floppy...","جاري قراءة القرص..."),200,154,13,paper);
+    }else center(tr("Reading floppy...","جاري قراءة القرص"),200,154,13,paper);
     if(video.paused||time<controlsUntil||!ready){
       box(13,15,7,7,red);
       text("A:\\"+file.title,27,23,{s:11,w:700,c:paper,dir:"ltr"});

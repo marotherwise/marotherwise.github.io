@@ -6,7 +6,7 @@ import { createInputAudio } from "./desk/input-audio.js";
 import { createMachineAudio } from "./desk/room.js?v=1212x";
 import { createDeskVoice } from "./desk/voice.js?v=1218c";
 import { atMark, stampMark } from "./mark.js?v=1216w";
-import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
+import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218zz";
 import { applyPrint, threshold } from "./desk/print.js";
 import { drawProject } from "./models/project-models.js?v=1216w";
 import { createDeskAssets } from "./desk/assets.js?v=1218zy";
@@ -18,7 +18,7 @@ import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
 import { createGlasses } from "./desk/glasses.js?v=1216w";
 import { createButtonPress } from "./desk/press.js?v=1218zy";
 import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
-import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1217k";
+import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1218zz";
 import {
   ACESFilmicToneMapping,
   BoxGeometry,
@@ -160,10 +160,10 @@ var strings = {
     copy: "\u0646\u0633\u062E",
     copied: "\u062A\u0645 \u0627\u0644\u0646\u0633\u062E",
     aboutTxt:
-      "أهلًا، هذا مكتبي. أغلب تطبيقاتي بدأت كشيء احتجته بنفسي. أبنيها مفتوحة المصدر في الغالب، ليستفيد منها الجميع.",
+      "أهلًا هذا مكتبي أغلب تطبيقاتي بدأت كشيء احتجته بنفسي أبنيها مفتوحة المصدر في الغالب عشان يستفيد منها الجميع",
     pcTitle: "marotherwise OS 1.0",
     pcTxt:
-      "\u0627\u0644\u0630\u0627\u0643\u0631\u0629: \u0623\u0641\u0643\u0627\u0631 \u0641\u064A \u0627\u0644\u063A\u0627\u0644\u0628. \u0628\u0646\u0627\u0647 \u0639\u0645\u0631\u060C \u0628\u0643\u0633\u0644\u064B\u0627 \u0628\u0643\u0633\u0644\u064B\u0627.",
+      "\u0627\u0644\u0630\u0627\u0643\u0631\u0629: \u0623\u0641\u0643\u0627\u0631 \u0641\u064A \u0627\u0644\u063A\u0627\u0644\u0628 \u0628\u0646\u0627\u0647 \u0639\u0645\u0631 \u0628\u0643\u0633\u0644\u064B\u0627 \u0628\u0643\u0633\u0644\u064B\u0627",
     elsewhere: "\u0641\u064A \u0623\u0645\u0627\u0643\u0646 \u0623\u062E\u0631\u0649",
     booting: "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
     scroll: "\u0645\u0631\u0651\u0631",
@@ -181,7 +181,7 @@ var notes = [
     ar: [
       "\u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0631\u0642\u0645 \u0661",
       "\u0645\u062B\u0628\u0651\u062A\u0629",
-      "\u062E\u0644\u0651\u0647 \u064A\u0634\u062A\u063A\u0644. \u062E\u0644\u0651\u0647 \u062D\u0644\u0648. \u0648\u0628\u0639\u062F\u064A\u0646 \u0644\u0627 \u062A\u0644\u0645\u0633\u0647.",
+      "\u062E\u0644\u0651\u0647 \u064A\u0634\u062A\u063A\u0644 \u062E\u0644\u0651\u0647 \u062D\u0644\u0648 \u0648\u0628\u0639\u062F\u064A\u0646 \u0644\u0627 \u062A\u0644\u0645\u0633\u0647",
     ],
   },
   {
@@ -193,7 +193,7 @@ var notes = [
     ar: [
       "\u0644\u064A\u0634 mar\u061F",
       "\u064A\u0646\u0627\u064A\u0631 \u0662\u0660\u0662\u0666",
-      "\u0639\u0644\u0627\u0645\u0629 @ \u0634\u0643\u0644\u0647\u0627 \u0623\u0635\u0644\u064B\u0627 \u0632\u064A \u062D\u0631\u0641 O\u060C \u0641\u0644\u064A\u0634 \u0623\u0643\u062A\u0628\u0647 \u0645\u0631\u062A\u064A\u0646\u061F \u200E@mar\u200E \u0647\u064A Omar. \u0623\u063A\u0644\u0628 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0627\u0644\u062D\u0644\u0648\u0629 \u0634\u064A \u0639\u0627\u062F\u064A \u062A\u062D\u0631\u0651\u0643 \u0645\u0646\u0647 \u062C\u0632\u0621 \u0648\u0627\u062D\u062F. \u0641\u0643\u0651\u0631 \u0628\u0637\u0631\u064A\u0642\u0629 \u062B\u0627\u0646\u064A\u0629.",
+      "\u0639\u0644\u0627\u0645\u0629 @ \u0634\u0643\u0644\u0647\u0627 \u0623\u0635\u0644\u064B\u0627 \u0632\u064A \u062D\u0631\u0641 O \u0641\u0644\u064A\u0634 \u0623\u0643\u062A\u0628\u0647 \u0645\u0631\u062A\u064A\u0646\u061F \u200E@mar\u200E \u0647\u064A Omar \u0623\u063A\u0644\u0628 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0627\u0644\u062D\u0644\u0648\u0629 \u0634\u064A \u0639\u0627\u062F\u064A \u062A\u062D\u0631\u0651\u0643 \u0645\u0646\u0647 \u062C\u0632\u0621 \u0648\u0627\u062D\u062F \u0641\u0643\u0651\u0631 \u0628\u0637\u0631\u064A\u0642\u0629 \u062B\u0627\u0646\u064A\u0629",
     ],
   },
   {
@@ -205,14 +205,14 @@ var notes = [
     ar: [
       "\u0644\u064A\u0634 \u0645\u0641\u062A\u0648\u062D \u0627\u0644\u0645\u0635\u062F\u0631\u061F",
       "\u0623\u0643\u062A\u0648\u0628\u0631 \u0662\u0660\u0662\u0665",
-      "\u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0644\u064A \u0623\u0634\u0627\u0631\u0643\u0647 \u064A\u0635\u064A\u0631 \u0623\u062D\u0633\u0646 \u0645\u0646 \u0627\u0644\u0644\u064A \u0623\u062E\u0628\u064A\u0647 \u0639\u0646\u062F\u064A. \u0648\u0628\u0639\u062F\u064A\u0646 \u0641\u064A\u0647 \u0646\u0627\u0633 \u0645\u0627 \u0623\u0639\u0631\u0641\u0647\u0645 \u064A\u0635\u0644\u0651\u062D\u0648\u0646 \u0623\u062E\u0637\u0627\u0626\u064A \u0627\u0644\u0625\u0645\u0644\u0627\u0626\u064A\u0629.",
+      "\u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0644\u064A \u0623\u0634\u0627\u0631\u0643\u0647 \u064A\u0635\u064A\u0631 \u0623\u062D\u0633\u0646 \u0645\u0646 \u0627\u0644\u0644\u064A \u0623\u062E\u0628\u064A\u0647 \u0639\u0646\u062F\u064A \u0648\u0628\u0639\u062F\u064A\u0646 \u0641\u064A\u0647 \u0646\u0627\u0633 \u0645\u0627 \u0623\u0639\u0631\u0641\u0647\u0645 \u064A\u0635\u0644\u0651\u062D\u0648\u0646 \u0623\u062E\u0637\u0627\u0626\u064A \u0627\u0644\u0625\u0645\u0644\u0627\u0626\u064A\u0629",
     ],
   },
 ];
 var voiceLines = {
   desk: {
     en: "Okay, where was I?",
-    ar: "طيب، وين وصلت؟",
+    ar: "طيب وين وصلت؟",
   },
   work: {
     en: "Which one was I working on again?",
@@ -220,24 +220,24 @@ var voiceLines = {
   },
   about: {
     en: "I should probably update this.",
-    ar: "شكلي لازم أحدّث ذا الكلام.",
+    ar: "شكلي لازم أحدّث ذا الكلام",
   },
   notes: {
     en: "Let’s see what I wrote in here.",
-    ar: "خلّيني أشوف إيش كنت كاتب هنا.",
+    ar: "خلّيني أشوف إيش كنت كاتب هنا",
   },
   contact: {
     en: "Let’s check today’s emails… maybe someone sent me something.",
-    ar: "خلّينا نشيّك على إيميلات اليوم... يمكن أحد أرسل لي شي.",
+    ar: "خلّينا نشيّك على إيميلات اليوم يمكن أحد أرسل لي شي",
   },
   copied: {
     en: "Got it.",
-    ar: "تمام.",
+    ar: "تمام",
     repeat: true,
   },
   p0: {
     en: "I should put all my notes in here.",
-    ar: "لازم أجمع ملاحظاتي كلها هنا.",
+    ar: "لازم أجمع ملاحظاتي كلها هنا",
   },
   p2: {
     en: "How long till the next prayer?",
@@ -245,28 +245,28 @@ var voiceLines = {
   },
   p3: {
     en: "I always end up using yellow.",
-    ar: "كل مرة أرجع للأصفر.",
+    ar: "كل مرة أرجع للأصفر",
   },
   p5: {
     en: "That drive looks a lot shorter on the map.",
-    ar: "المشوار على الخريطة شكله أقصر بكثير.",
+    ar: "المشوار على الخريطة شكله أقصر بكثير",
   },
   note: {
     en: "I remember writing this. I have no idea what it means.",
-    ar: "أَذْكُر إني كتبتها، بس وش كنت أقصد؟",
+    ar: "أَذْكُر إني كتبتها بس وش كنت أقصد؟",
   },
   idle: {
     en: "What was I gonna do?",
     ar: "وش كنت بسوي؟",
   },
   toAr: {
-    en: "خليني أرجع للعربي.",
-    ar: "خليني أرجع للعربي.",
+    en: "خليني أرجع للعربي",
+    ar: "خليني أرجع للعربي",
     repeat: true,
   },
   toEn: {
     en: "English is easier for this.",
-    ar: "إنقليزي أسهل.",
+    ar: "إنقليزي أسهل",
     repeat: true,
   },
   pc: {
@@ -275,67 +275,67 @@ var voiceLines = {
   },
   off: {
     en: "Yeah… that's enough for today.",
-    ar: "خلاص، يكفي كذا اليوم.",
+    ar: "خلاص يكفي كذا اليوم",
     repeat: true,
   },
   mug: {
     en: "I wonder if it's still warm.",
-    ar: "يارب تكون للحين دافية.",
+    ar: "يارب تكون للحين دافية",
   },
   emptyCup: {
     en: "That's it? I just filled this thing.",
-    ar: "خلصت؟ توني معبّي الكوب.",
+    ar: "خلصت؟ توني معبّي الكوب",
     repeat: true,
   },
   mug2: {
     en: "Yeah, one more sip.",
-    ar: "إِيه، رشفة بس.",
+    ar: "إِيه رشفة بس",
   },
   lamp: {
     en: "Let's see if that's any better.",
-    ar: "خليني أشوف... كذا أحسن؟",
+    ar: "خليني أشوف كذا أحسن؟",
   },
   disk: {
     en: "Oh, man. I forgot I had this.",
-    ar: "يا ساتر، نسيت إن ذا الشي عندي.",
+    ar: "يا ساتر نسيت إن ذا الشي عندي",
   },
   power: {
     en: "Come on, boot up.",
-    ar: "يلا عاد، اشتغل.",
+    ar: "يلا عاد اشتغل",
   },
   glassesOn: {
     en: "Ah, now I can actually read.",
-    ar: "أخيرًا صرت أشوف.",
+    ar: "أخيرًا صرت أشوف",
   },
   glassesOff: {
     en: "My eyes need a break anyway.",
-    ar: "عيوني تبغى راحة أصلًا.",
+    ar: "عيوني تبغى راحة أصلًا",
   },
   filmAsk: {
     en: "Grab a snack, it's three minutes.",
-    ar: "جيب لك شي تاكله، ترا ثلاثه دقايق.",
+    ar: "جيب لك شي تاكله ترا ثلاثه دقايق",
   },
   filmDone: {
     en: "Too much? …Yeah, a little much.",
-    ar: "زودتها؟ …إيه، زودتها شوي.",
+    ar: "زودتها؟ إيه زودتها شوي",
   },
   corny: {
     en: "ah that was corny I'm ngl...",
-    ar: "آه، كانت بايخة، ما عليه...",
+    ar: "آه كانت بايخة ما عليه",
     repeat: true,
   },
   gift: {
     en: "This was a gift, actually. They know me pretty well.",
-    ar: "ترى هذي هدية. واضح يعرفون ذوقي.",
+    ar: "ترى هذي هدية واضح يعرفون ذوقي",
     repeat: true,
   },
   note2: {
     en: "Oh, that's why I left it there.",
-    ar: "إِيه، عشان كذا خليتها هنا.",
+    ar: "إِيه عشان كذا خليتها هنا",
   },
   keys: {
     en: "I love the sound of these keys.",
-    ar: "أحب صوت الكيبورد.",
+    ar: "أحب صوت الكيبورد",
   },
 };
 var audioCtx = null;

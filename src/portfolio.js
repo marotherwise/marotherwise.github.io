@@ -9,12 +9,12 @@ export const projects = [
   {
     m: 5, voice: "p5", icon: "map", ...media("map-animation"), target: "repo", url: github + "/map-animation",
     en: ["Map Animation", "Windows · Maps", "Make animated route videos with offline maps and English or Arabic labels. A local MCP lets AI drive it."],
-    ar: ["Map Animation", "ويندوز · خرائط", "اصنع فيديوهات متحركة للمسارات بخرائط تعمل دون إنترنت وتسميات عربية أو إنجليزية، مع خادم MCP محلي للذكاء الاصطناعي."],
+    ar: ["Map Animation", "ويندوز · خرائط", "اصنع فيديوهات متحركة للمسارات بخرائط تشتغل بدون إنترنت وتسميات عربية أو إنجليزية مع خادم MCP محلي للذكاء الاصطناعي"],
   },
   {
     m: 0, voice: "p0", icon: "sharp", ...media("sharp"), target: "repo", url: github + "/sharp",
     en: ["Sharp", "Windows · Notes", "A notes app of about 200 KB. Notes save as plain Markdown, and AI stays optional."],
-    ar: ["Sharp", "ويندوز · ملاحظات", "تطبيق ملاحظات بحجم ٢٠٠ كيلوبايت تقريبًا. تُحفظ الملاحظات بصيغة ماركداون عادية، والذكاء الاصطناعي اختياري."],
+    ar: ["Sharp", "ويندوز · ملاحظات", "تطبيق ملاحظات بحجم ٢٠٠ كيلوبايت تقريبًا تُحفظ الملاحظات بصيغة ماركداون عادية وفيه ذكاء اصطناعي اختياري"],
   },
   {
     m: 3, voice: "p3", icon: "marker", ...media("highlighter-plus"), target: "repo", url: github + "/Highlighter-Plus",
@@ -22,12 +22,12 @@ export const projects = [
     // Mostly white pages: skip the screen glow so they do not clip.
     natural: true,
     en: ["Highlighter Plus", "Chrome · Extension", "Highlight text on any page in five colors. It’s already on the Chrome Web Store."],
-    ar: ["Highlighter Plus", "كروم · إضافة", "ظلّل النصوص في أي صفحة بخمسة ألوان. الإضافة متوفرة على متجر كروم."],
+    ar: ["Highlighter Plus", "كروم · إضافة", "ظلّل النصوص في أي صفحة بخمسة ألوان الإضافة متوفرة على متجر كروم"],
   },
   {
     m: 2, voice: "p2", icon: "prayer", ...media("prayertray"), target: "repo", url: github + "/PrayerTray",
     en: ["PrayerTray", "Windhawk · Windows", "The next prayer time sits right beside the Windows clock. Click for today’s times."],
-    ar: ["PrayerTray", "ويندهوك · ويندوز", "وقت الصلاة القادمة بجانب ساعة ويندوز مباشرة. انقر لعرض مواقيت اليوم."],
+    ar: ["PrayerTray", "ويندهوك · ويندوز", " أضافة وقت الصلاة الجاية جنب الساعة مباشرة وتقدر تضغط عليها لعرض مواقيت صلوات اليوم كاملة"],
   },
 ];
 
@@ -61,9 +61,9 @@ const {email,message}=form.elements;
 const status=form.querySelector("output");
 const send=form.querySelector('button[type="submit"]');
 const templates=[
-  {en:["Ask me","Hi Omar, I have a question about "],ar:["اسألني","أهلًا عمر، عندي سؤال عن "]},
-  {en:["Collab","Hi Omar, I’d love to collaborate on "],ar:["نتعاون","أهلًا عمر، أحب نتعاون في "]},
-  {en:["Say hi","Hi Omar, I stopped by your desk and wanted to say hello!"],ar:["سلّم عليّ","أهلًا عمر، مرّيت على مكتبك وحبيت أسلّم عليك!"]}
+  {en:["Ask me","Hi Omar, I have a question about "],ar:["اسألني","أهلًا عمر عندي سؤال عن "]},
+  {en:["Collab","Hi Omar, I’d love to collaborate on "],ar:["نتعاون","أهلًا عمر أحب نتعاون في "]},
+  {en:["Say hi","Hi Omar, I stopped by your desk and wanted to say hello!"],ar:["سلّم عليّ","أهلًا عمر مرّيت على مكتبك وحبيت أسلّم عليك!"]}
 ];
 let intro="";
 const validator=document.createElement("input");
@@ -119,17 +119,17 @@ form.onsubmit=async event=>{
   const tr=(en,ar)=>document.documentElement.lang==="ar"?ar:en;
   validator.value=email.value.trim();
   if(!validator.validity.valid){
-    status.value=tr("Enter a valid email.","اكتب بريدًا صالحًا.");
+    status.value=tr("Enter a valid email.","اكتب بريدًا صالحًا");
     email.focus();
     return;
   }
   if(!message.value.trim()){
-    status.value=tr("Write a message first.","اكتب رسالتك أولًا.");
+    status.value=tr("Write a message first.","اكتب رسالتك أولًا");
     message.focus();
     return;
   }
   email.readOnly=message.readOnly=send.disabled=true;
-  status.value=tr("Sending…","جارٍ الإرسال…");
+  status.value=tr("Sending…","جارٍ الإرسال");
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),20000);
   try{
@@ -141,12 +141,12 @@ form.onsubmit=async event=>{
     const result=await response.json();
     if(response.ok&&(result.success===true||result.success==="true")){
       form.reset();intro="";
-      status.value=tr("Message sent. Thanks for writing!","تم الإرسال. شكرًا لرسالتك!");
+      status.value=tr("Message sent. Thanks for writing!","تم الإرسال شكرًا لرسالتك!");
     }else if(/activat/i.test(result.message)){
-      status.value=tr("Delivery pending activation.","بانتظار تفعيل البريد.");
+      status.value=tr("Delivery pending activation.","بانتظار تفعيل البريد");
     }else throw new Error("Message rejected");
   }catch{
-    status.value=tr("Delivery unconfirmed. Draft kept.","تعذّر تأكيد الإرسال. بقيت المسودة.");
+    status.value=tr("Delivery unconfirmed. Draft kept.","تعذّر تأكيد الإرسال بقيت المسودة");
   }finally{
     clearTimeout(timeout);
     email.readOnly=message.readOnly=send.disabled=false;
