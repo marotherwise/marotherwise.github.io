@@ -54,4 +54,4 @@ window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && ["+", "=", "-", "0"].includes(event.key)) event.preventDefault();
 });
 if (phone) import("./mobile.js?v=1216y").catch(unavailable);
-else import("./desk.js?v=1218zv").catch(unavailable);
+else import("./desk.js?v=1218zy").catch(unavailable);

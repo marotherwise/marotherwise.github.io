@@ -317,6 +317,8 @@ export function createDeskAssets({
       const hook=block(hinge,rim,.03,.16,.026,0,-1,-.055,.012);
       hook.rotation.x=.9;
       hinge.userData.fold=-side*pi/2;
+      // Start folded on the cloth; open they would point down into the desk.
+      hinge.rotation.z=hinge.userData.fold;
       return hinge;
     });
     batch(frame);

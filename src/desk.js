@@ -9,14 +9,14 @@ import { atMark, stampMark } from "./mark.js?v=1216w";
 import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
 import { applyPrint, threshold } from "./desk/print.js";
 import { drawProject } from "./models/project-models.js?v=1216w";
-import { createDeskAssets } from "./desk/assets.js?v=1218zv";
+import { createDeskAssets } from "./desk/assets.js?v=1218zy";
 import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1216w";
 import { keyboardLayout } from "./desk/input.js";
-import { createHands } from "./desk/hands.js?v=1218zv";
+import { createHands } from "./desk/hands.js?v=1218zy";
 import { createIdleMotion } from "./desk/idle.js?v=1215o";
 import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
 import { createGlasses } from "./desk/glasses.js?v=1216w";
-import { createButtonPress } from "./desk/press.js?v=1218zv";
+import { createButtonPress } from "./desk/press.js?v=1218zy";
 import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
 import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1217k";
 import {
