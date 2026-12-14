@@ -1,8 +1,8 @@
-import { marks } from "./desk/marks.js";
+import { marks } from "./desk/marks.js?v=1216w";
 import { landscape } from "./desk/landscape.js";
-import { stampMark } from "./mark.js";
-import { projects, contact, composeMessage } from "./portfolio.js?v=1215j";
-import { contents } from "../files/index.js?v=1214s";
+import { stampAvatar } from "./mark.js?v=1216w";
+import { projects, contact, composeMessage } from "./portfolio.js?v=1217e";
+import { contents } from "../files/index.js?v=1216w";
 
 const root = document.documentElement;
 const store = (key, value) => {
@@ -40,8 +40,8 @@ const page = el("main", { id: "mobile" });
 
 const ink = "#181b17", paper = "#edf1e5", red = "#db3021";
 const topBar = document.getElementById("top");
-const logo = el("canvas", { width: 17, height: 16, "aria-hidden": true });
-stampMark(logo.getContext("2d"), 0, 0, 1);
+const logo = el("canvas", { width: 30, height: 25, "aria-hidden": true });
+stampAvatar(logo.getContext("2d"), 0, 0, 1);
 const clock = el("time", { dir: "ltr" });
 function tick() {
   clock.textContent = new Date().toTimeString().slice(0, 5);
@@ -64,6 +64,7 @@ sky.onclick = () => {
 };
 
 const icons = {
+  pin: ["....#####.....","...##rrr##....","...#rr.rr#....","...#rr.rr#....","...#rrrrr#....","....#rrr#.....",".....#r#......","......#.......","..............",".............."],
   about: ["###############","#.............#","#.###########.#","#.##.#####.##.#","#.##.#####.##.#","#.###########.#","#.###.###.###.#","#.####...####.#","#.###########.#","#..........rr.#","###############",".#...........#.",".#############."],
   work: [".######........",".#....#########",".#rrrrrrrrrrrr#",".#............#","###############","#.............#","#.#####.......#","#.............#","#..........rr.#","#..........rr.#","###############"],
   files: [".############.","#r#........#r#","#r#.....##.#r#","#r#.....##.#r#","#r##########r#","#rrrrrrrrrrrr#","#r##########r#","#r#........#r#","#r#.######.#r#","#r#........#r#","#r#.######.#r#","#r#........#r#","##############"],
@@ -97,8 +98,9 @@ const about = panel("about", "About", "عنّي");
 about.append(
   both("h1", "Omar Alhami", "عمر"),
   both("strong", "building things, thinking otherwise.", "أبني أشياء، وأفكّر على نحو آخر.", {class:"tagline"}),
-  both("p", "I build software, products and small tools, mostly in the open. I like AI, type, and things that work a little otherwise.",
-    "أبني برمجيات ومنتجات وأدوات صغيرة، وأغلبها مفتوح المصدر. أحب الذكاء الاصطناعي والخطوط والأشياء التي تعمل على نحو آخر."),
+  both("p", "Hey, this is my desk. Most of my apps started as something I needed myself. I build mostly open source, so anyone can use them too.",
+    "أهلًا، هذا مكتبي. أغلب تطبيقاتي بدأت كشيء احتجته بنفسي. أبنيها مفتوحة المصدر في الغالب، ليستفيد منها الجميع."),
+  el("p", {class:"place"}, icon("pin"), both("span", "Mecca, Saudi Arabia", "مكة، السعودية")),
   el("a", {class:"note",href:"?desk"},
     el("img", {src:"assets/og.jpg",alt:""}),
     el("div", {}, both("strong","I wish you could see this on desktop.","كنت أتمنى تشوفه على الكمبيوتر."),
@@ -112,11 +114,14 @@ for (const project of projects) {
     el("summary", {}, icon(project.icon), el("strong",{dir:"ltr"},project.en[0]), both("small",project.en[1],project.ar[1])),
     both("p",project.en[2],project.ar[2]));
   if (project.video) {
-    const video = el("video",{controls:"",playsinline:"",preload:"none",poster:"assets/videos/sharp-preview.jpg",src:project.video});
+    const video = el("video",{controls:"",playsinline:"",preload:"none",poster:project.poster,src:project.video});
     details.append(video);
     details.ontoggle = () => { if (!details.open) video.pause(); };
   }
-  details.append(both("a",target[0]+" ↗",target[1]+" ↗",{...external(project.url),class:"action"}));
+  const actions = el("div",{class:"actions"});
+  if (project.site) actions.append(both("a","Website ↗","الموقع ↗",{...external(project.site),class:"action alt"}));
+  actions.append(both("a",target[0]+" ↗",target[1]+" ↗",{...external(project.url),class:"action"}));
+  details.append(actions);
   work.append(details);
 }
 

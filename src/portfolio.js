@@ -1,31 +1,33 @@
 const github = "https://github.com/marotherwise";
 
+const media = name => ({
+  video: new URL(`../assets/videos/${name}.mp4`, import.meta.url).href,
+  poster: new URL(`../assets/videos/${name}.jpg`, import.meta.url).href,
+});
+
 export const projects = [
   {
-    m: 0, icon: "sharp", video: new URL("../assets/videos/sharp-desk.mp4", import.meta.url).href, target: "repo", url: github + "/sharp",
-    en: ["Sharp", "Windows · Notes", "Write in Markdown and see it take shape as you type. Notes save locally."],
-    ar: ["Sharp", "ويندوز · ملاحظات", "اكتب بصيغة ماركداون وشاهد التنسيق أثناء الكتابة. تُحفظ ملاحظاتك على جهازك."],
+    m: 5, voice: "p5", icon: "map", ...media("map-animation"), target: "repo", url: github + "/map-animation",
+    en: ["Map Animation", "Windows · Maps", "Make animated route videos with offline maps and English or Arabic labels. A local MCP lets AI drive it."],
+    ar: ["Map Animation", "ويندوز · خرائط", "اصنع فيديوهات متحركة للمسارات بخرائط تعمل دون إنترنت وتسميات عربية أو إنجليزية، مع خادم MCP محلي للذكاء الاصطناعي."],
   },
   {
-    m: 1, icon: "lmzh", target: "repo", url: github + "/LMZH",
-    en: ["LMZH", "Windows · Local AI", "Check which AI models fit your PC, then chat with them offline."],
-    ar: ["LMZH", "ويندوز · ذكاء اصطناعي", "اكتشف النماذج التي تناسب جهازك وتحدّث معها دون اتصال بالإنترنت."],
+    m: 0, voice: "p0", icon: "sharp", ...media("sharp"), target: "repo", url: github + "/sharp",
+    en: ["Sharp", "Windows · Notes", "A notes app of about 200 KB. Notes save as plain Markdown, and AI stays optional."],
+    ar: ["Sharp", "ويندوز · ملاحظات", "تطبيق ملاحظات بحجم ٢٠٠ كيلوبايت تقريبًا. تُحفظ الملاحظات بصيغة ماركداون عادية، والذكاء الاصطناعي اختياري."],
   },
   {
-    m: 2, icon: "prayer", target: "repo", url: github + "/PrayerTray",
-    en: ["PrayerTray", "Windhawk · Windows", "See the next prayer beside the clock. Click for today’s prayer times."],
-    ar: ["PrayerTray", "ويندهوك · ويندوز", "اعرف وقت الصلاة القادمة بجانب الساعة. انقر لعرض مواقيت اليوم."],
+    m: 3, voice: "p3", icon: "marker", ...media("highlighter-plus"), target: "repo", url: github + "/Highlighter-Plus",
+    site: "https://marotherwise.github.io/Highlighter-Plus/",
+    // Mostly white pages: skip the screen glow so they do not clip.
+    natural: true,
+    en: ["Highlighter Plus", "Chrome · Extension", "Highlight text on any page in five colors. It’s already on the Chrome Web Store."],
+    ar: ["Highlighter Plus", "كروم · إضافة", "ظلّل النصوص في أي صفحة بخمسة ألوان. الإضافة متوفرة على متجر كروم."],
   },
   {
-    m: 3, icon: "marker", target: "store",
-    url: "https://chromewebstore.google.com/detail/highlighter-plus/jacclkgeimefekmcpcefmbmiecdnbhaf",
-    en: ["Highlighter Plus", "Chrome · Extension", "Mark text on a page in five colors. Your highlights stay in your browser."],
-    ar: ["Highlighter Plus", "كروم · إضافة", "ظلّل النصوص على الويب بخمسة ألوان. يحفظ المتصفح تظليلاتك محليًا."],
-  },
-  {
-    m: 4, icon: "readme", target: "web", url: "https://github-readmegenerator.netlify.app/",
-    en: ["README Generator", "Web · GitHub", "Pick a template, edit your GitHub profile and preview the Markdown."],
-    ar: ["README Generator", "ويب · غيت هب", "اختر قالبًا وحرّر نبذة حسابك على غيت هب وعاين النتيجة قبل نسخها."],
+    m: 2, voice: "p2", icon: "prayer", ...media("prayertray"), target: "repo", url: github + "/PrayerTray",
+    en: ["PrayerTray", "Windhawk · Windows", "The next prayer time sits right beside the Windows clock. Click for today’s times."],
+    ar: ["PrayerTray", "ويندهوك · ويندوز", "وقت الصلاة القادمة بجانب ساعة ويندوز مباشرة. انقر لعرض مواقيت اليوم."],
   },
 ];
 

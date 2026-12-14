@@ -463,7 +463,11 @@ export function createHands(parent,caps,cuffMaterial,{
         .multiply(new Quaternion().setFromAxisAngle(Z,roll));
       const world=(x,y,z)=>v(x,y,z).applyQuaternion(diskTurn).add(anchor);
       const arc=Math.sin(pi*reach);
-      const palm=world(.23,.65+.14*(1-grip),-.48);
+      // An object may bring its own hold: palm [x,y,z,open lift] and one
+      // [contact, outward normal] pair per finger, in the same coordinates.
+      const hold=p.hold;
+      const palm=hold?world(hold.palm[0],hold.palm[1]+hold.palm[3]*(1-grip),hold.palm[2])
+        :world(.23,.65+.14*(1-grip),-.48);
       const pushPoint=world(0,0,-.47).lerp(button,press);
       const turn=diskTurn.clone().multiply(orient(-.04,-.12,.03));
       const pressing=orient(-.53,-.08,.29);
@@ -495,6 +499,12 @@ export function createHands(parent,caps,cuffMaterial,{
       function pad(i) {
         const close=smooth((grip-[.02,.08,.11,.2,0][i])/.8);
         const loose=1-close;
+        if(hold){
+          const [c,n]=hold.pads[i];
+          const normal=v(...n).normalize().applyQuaternion(diskTurn);
+          // Open fingers hover off the frame along their contact normal.
+          return {contact:world(...c).addScaledVector(normal,.11*loose),normal};
+        }
         const side=i===4?-1:i===2?1:0;
         const onDesk=1-smooth((anchor.y-2.376)/.16);
         const above=.139*onDesk;
@@ -610,7 +620,9 @@ export function createHands(parent,caps,cuffMaterial,{
         if(grip){
           const pad=grip.pad(i);
           contact.lerp(pad.contact,disk.reach).add(grip.lift);
-          normal.lerp(pad.normal,disk.reach).normalize();
+          // Nearly opposite normals would pass through zero and flip the pad.
+          const blended=normal.clone().lerp(pad.normal,disk.reach);
+          normal.copy(blended.lengthSq()>.09?blended:pad.normal).normalize();
           follow+=(.62-follow)*disk.reach;
         }
         if(touch){

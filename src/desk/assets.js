@@ -1,4 +1,4 @@
-import { stampMark } from "../mark.js";
+import { stampAvatar } from "../mark.js?v=1216w";
 
 // All props are built in desk units (10 cm). Keep the CRT, drive and mug
 // in their original local coordinates so the input rig can use the same anchors.
@@ -113,10 +113,10 @@ export function createDeskAssets({
     return mount(parent,geo,mat);
   }
 
-  // The same little red @ is stamped on the chassis, cup and disk.
+  // The same little avatar is stamped on the chassis, cup, disk and mat.
   function mark(ctx,x,y,u) {
-    const unit=Math.floor(u*7/16);
-    stampMark(ctx,x+Math.round((9*u-17*unit)/2),y+Math.round((7*u-16*unit)/2),unit);
+    const unit=Math.max(1,Math.floor(Math.min(9*u/30,7*u/25)));
+    stampAvatar(ctx,x+Math.round((9*u-30*unit)/2),y+Math.round((7*u-25*unit)/2),unit);
   }
 
   function computer(pc) {
@@ -258,7 +258,7 @@ export function createDeskAssets({
     for(const [y,r,t] of [[.147,.412,.023],[.188,.413,.009],[.931,.43,.014]]) {
       turn(mug,vermilion,[[r,y],[r,y+t]]);
     }
-    const stamp=texture(256,192,c=>stampMark(c,26,0,12));
+    const stamp=texture(256,192,c=>stampAvatar(c,23,8,7));
     // Wrap the stamp onto the curve instead of floating a flat decal in front.
     const logo=mount(mug,new Cylinder(.424,.417,.282,28,1,true,pi-.75,.92),
       new Basic({map:stamp,alphaTest:.45}),0,.566,0);
@@ -286,6 +286,49 @@ export function createDeskAssets({
     return {surface,rim};
   }
 
+  // Folded reading glasses on a cleaning cloth. Clicking either one puts the
+  // glasses on (sharp screen text). The cloth stays behind as the way back.
+  function glasses(rig) {
+    const cloth=new Mesh(new Box(.96,.012,.78),finish(0xc8352a,.9));
+    cloth.position.y=.006;cloth.rotation.y=.12;cloth.receiveShadow=true;
+    rig.add(cloth);
+    const frame=new rig.constructor();
+    // Lenses up, resting on the folded temples underneath.
+    frame.position.y=.135;
+    rig.add(frame);
+    // Only the glasses fade as they reach the camera.
+    const rim=graphite.clone();
+    rim.transparent=true;
+    const lens=finish(0xeef3ee,.08,0,{transparent:true,opacity:.22,side:DoubleSide});
+    for(const x of [-.29,.29]) {
+      mount(frame,new Torus(.215,.026,8,40),rim,x,0,0,true).rotation.x=pi/2;
+      mount(frame,new Circle(.2,32),lens,x,.002,0).rotation.x=-pi/2;
+      block(frame,rim,.06,.05,.07,x*1.72,0,.03,.01);
+    }
+    tube(frame,rim,[v(-.08,0,.02),v(0,.035,.07),v(.08,0,.02)],.02,12);
+    // Each temple turns on its hinge: open it runs along -Y (behind the
+    // lenses, toward the wearer), folded it lies across the back of the
+    // lenses. The two fold at different depths so they stack.
+    const temples=[-1,1].map((side,i)=>{
+      const hinge=new rig.constructor();
+      hinge.position.set(side*.5,-.03-.032*i,.03);
+      frame.add(hinge);
+      block(hinge,rim,.03,.95,.026,0,-.475,0,.012,true);
+      const hook=block(hinge,rim,.03,.16,.026,0,-1,-.055,.012);
+      hook.rotation.x=.9;
+      hinge.userData.fold=-side*pi/2;
+      return hinge;
+    });
+    batch(frame);
+    const parts=[cloth,...frame.children.filter(o=>o.isMesh)];
+    parts.forEach(o=>o.userData.kind='glasses');
+    function opacity(amount) {
+      rim.opacity=amount;
+      lens.opacity=.22*amount;
+    }
+    return {frame,cloth,parts,temples,opacity};
+  }
+
   function disk(floppy, print) {
     const plastic=finish(0x555956,.47);
     block(floppy,plastic,.9,.04,.94,0,0,0,.018,true);
@@ -306,7 +349,7 @@ export function createDeskAssets({
       c.fillStyle='#111';c.fillRect(0,159,w,4);
         c.font="800 81px 'Readex Pro Variable',sans-serif";c.fillText('MY FILES',12,126,356);
       c.font="600 34px 'Readex Pro Variable',sans-serif";
-        c.fillText('marotherwise',14,205);c.fillText('A:   1.44 MB',14,251);
+        c.fillText('marotherwise',14,205);c.fillText('A:   120 MB',14,251);
       mark(c,300,185,8);
     },{pixel:1});
     const label=mount(floppy,new Plane(.694,.513),print(paper),0,.027,.166);
@@ -609,5 +652,5 @@ export function createDeskAssets({
     return strap;
   }
 
-  return {computer, lamp, cup, disk, desk, portrait, bookshelf, cuffMaterial, steam, keyCase};
+  return {computer, lamp, cup, disk, glasses, desk, portrait, bookshelf, cuffMaterial, steam, keyCase};
 }

@@ -33,7 +33,7 @@ function assemble({blocks, arrays=[], stamp}) {
   });
 }
 
-fetch(new URL("./objects.json",import.meta.url)).then(response=>response.json())
+fetch(new URL("./objects.json?v=1216w",import.meta.url)).then(response=>response.json())
   .then(data=>{models=data.map(assemble)})
   .catch(()=>{ /* The desktop supplies an icon when model data is unavailable. */ });
 

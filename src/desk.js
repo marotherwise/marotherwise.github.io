@@ -1,21 +1,23 @@
 // The desk: the three.js scene, camera and scroll stops, the CRT screen, sound and input.
 // three.js itself is in src/vendor/three.js.
 
+import { createAfterglow, roomLight } from "./desk/afterglow.js?v=1216w";
 import { createInputAudio } from "./desk/input-audio.js";
 import { createMachineAudio } from "./desk/room.js?v=1212x";
-import { createDeskVoice } from "./desk/voice.js?v=1215k";
-import { atMark, stampMark } from "./mark.js";
-import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1215r";
+import { createDeskVoice } from "./desk/voice.js?v=1218a";
+import { atMark, stampMark } from "./mark.js?v=1216w";
+import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
 import { applyPrint, threshold } from "./desk/print.js";
-import { drawProject } from "./models/project-models.js";
-import { createDeskAssets } from "./desk/assets.js?v=1214u";
-import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1214u";
+import { drawProject } from "./models/project-models.js?v=1216w";
+import { createDeskAssets } from "./desk/assets.js?v=1216w";
+import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1216w";
 import { keyboardLayout } from "./desk/input.js";
-import { createHands } from "./desk/hands.js?v=1214i";
+import { createHands } from "./desk/hands.js?v=1216w";
 import { createIdleMotion } from "./desk/idle.js?v=1215o";
 import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
+import { createGlasses } from "./desk/glasses.js?v=1216w";
 import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
-import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1215j";
+import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1217k";
 import {
   ACESFilmicToneMapping,
   BoxGeometry,
@@ -71,7 +73,7 @@ import {
 } from "./vendor/three.js";
 var SCREEN_W = 400;
 var SCREEN_H = 300;
-var SCREEN_SCALE = 1;
+var screenScale = 1;
 var screenCanvas = document.createElement("canvas");
 screenCanvas.width = 400 * 1;
 screenCanvas.height = 300 * 1;
@@ -101,6 +103,7 @@ var state = {
   t0: 0,
   soundOn: storage("mo-sound") !== "off",
   musicOn: storage("mo-music") ? storage("mo-music") !== "off" : true,
+  clear: storage("mo-clear") === "on",
   bright: 0,
 };
 var prefersReducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -121,24 +124,19 @@ var strings = {
     soundOff: "Sound: off",
     musicOn: "Music: on",
     musicOff: "Music: off",
-    lang: "\u0627\u0644\u0639\u0631\u0628\u064A\u0629",
+    clearOn: "Clear text: on",
+    clearOff: "Clear text: off",
     off: "Shut down",
-    omar: "OMAR",
     work: "Work",
     aboutme: "About me",
     notes: "Notes",
     contact: "Contact",
-    trash: "Trash",
     copy: "Copy",
     copied: "Copied",
-    visit: "Visit",
-    empty: "Empty trash",
-    trashTxt: "Nothing in here.",
     aboutTxt:
-      "I'm Omar. I build software, products and small tools, mostly in the open. I like AI, type, and things that work a little otherwise.",
+      "Hey, this is my desk. Most of my apps started as something I needed myself. I build mostly open source, so anyone can use them too.",
     pcTitle: "marotherwise OS 1.0",
     pcTxt: "Memory: mostly ideas. Built by Omar, one pixel at a time.",
-    mailTxt: "Write to me",
     elsewhere: "Elsewhere",
     booting: "starting up",
     scroll: "scroll",
@@ -151,25 +149,20 @@ var strings = {
     soundOff: "\u0627\u0644\u0635\u0648\u062A: \u0645\u063A\u0644\u0642",
     musicOn: "\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649: \u062A\u0639\u0645\u0644",
     musicOff: "\u0627\u0644\u0645\u0648\u0633\u064A\u0642\u0649: \u0645\u063A\u0644\u0642\u0629",
-    lang: "English",
+    clearOn: "\u0646\u0635 \u0648\u0627\u0636\u062D: \u064A\u0639\u0645\u0644",
+    clearOff: "\u0646\u0635 \u0648\u0627\u0636\u062D: \u0645\u063A\u0644\u0642",
     off: "\u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
-    omar: "\u0639\u0645\u0631",
     work: "\u0623\u0639\u0645\u0627\u0644\u064A",
     aboutme: "\u0639\u0646\u0651\u064A",
     notes: "\u0645\u0644\u0627\u062D\u0638\u0627\u062A",
     contact: "\u062A\u0648\u0627\u0635\u0644",
-    trash: "\u0627\u0644\u0645\u0647\u0645\u0644\u0627\u062A",
     copy: "\u0646\u0633\u062E",
     copied: "\u062A\u0645 \u0627\u0644\u0646\u0633\u062E",
-    visit: "\u0632\u064A\u0627\u0631\u0629",
-    empty: "\u0625\u0641\u0631\u0627\u063A",
-    trashTxt: "\u0644\u0627 \u0634\u064A\u0621 \u0647\u0646\u0627.",
     aboutTxt:
-      "\u0623\u0646\u0627 \u0639\u0645\u0631. \u0623\u0628\u0646\u064A \u0628\u0631\u0645\u062C\u064A\u0627\u062A \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0648\u0623\u062F\u0648\u0627\u062A \u0635\u063A\u064A\u0631\u0629\u060C \u0648\u0623\u063A\u0644\u0628\u0647\u0627 \u0645\u0641\u062A\u0648\u062D. \u0623\u062D\u0628 \u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0648\u0627\u0644\u062E\u0637\u0648\u0637 \u0648\u0627\u0644\u0623\u0634\u064A\u0627\u0621 \u0627\u0644\u062A\u064A \u062A\u0639\u0645\u0644 \u0639\u0644\u0649 \u0646\u062D\u0648 \u0622\u062E\u0631.",
+      "أهلًا، هذا مكتبي. أغلب تطبيقاتي بدأت كشيء احتجته بنفسي. أبنيها مفتوحة المصدر في الغالب، ليستفيد منها الجميع.",
     pcTitle: "marotherwise OS 1.0",
     pcTxt:
       "\u0627\u0644\u0630\u0627\u0643\u0631\u0629: \u0623\u0641\u0643\u0627\u0631 \u0641\u064A \u0627\u0644\u063A\u0627\u0644\u0628. \u0628\u0646\u0627\u0647 \u0639\u0645\u0631\u060C \u0628\u0643\u0633\u0644\u064B\u0627 \u0628\u0643\u0633\u0644\u064B\u0627.",
-    mailTxt: "\u0631\u0627\u0633\u0644\u0646\u064A",
     elsewhere: "\u0641\u064A \u0623\u0645\u0627\u0643\u0646 \u0623\u062E\u0631\u0649",
     booting: "\u062C\u0627\u0631\u064D \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
     scroll: "\u0645\u0631\u0651\u0631",
@@ -180,26 +173,26 @@ var workProjects = projects;
 var notes = [
   {
     en: [
-      "On shipping small",
-      "Mar 2026",
-      "Small things ship. Big things wait for permission. I try to make the small thing first and let it tell me what it wants to become.",
+      "Rule #1",
+      "Pinned",
+      "Make it work. Make it nice. Then stop touching it.",
     ],
     ar: [
-      "\u0639\u0646 \u0627\u0644\u0625\u0637\u0644\u0627\u0642 \u0627\u0644\u0635\u063A\u064A\u0631",
-      "\u0645\u0627\u0631\u0633 \u0662\u0660\u0662\u0666",
-      "\u0627\u0644\u0623\u0634\u064A\u0627\u0621 \u0627\u0644\u0635\u063A\u064A\u0631\u0629 \u062A\u064F\u0637\u0644\u0642. \u0648\u0627\u0644\u0643\u0628\u064A\u0631\u0629 \u062A\u0646\u062A\u0638\u0631 \u0627\u0644\u0625\u0630\u0646. \u0623\u062D\u0627\u0648\u0644 \u0623\u0646 \u0623\u0635\u0646\u0639 \u0627\u0644\u0634\u064A\u0621 \u0627\u0644\u0635\u063A\u064A\u0631 \u0623\u0648\u0644\u064B\u0627 \u0648\u0623\u062A\u0631\u0643\u0647 \u064A\u062E\u0628\u0631\u0646\u064A \u0645\u0627\u0630\u0627 \u064A\u0631\u064A\u062F \u0623\u0646 \u064A\u0635\u0628\u062D.",
+      "\u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0631\u0642\u0645 \u0661",
+      "\u0645\u062B\u0628\u0651\u062A\u0629",
+      "\u062E\u0644\u0651\u0647 \u064A\u0634\u062A\u063A\u0644. \u062E\u0644\u0651\u0647 \u062D\u0644\u0648. \u0648\u0628\u0639\u062F\u064A\u0646 \u0644\u0627 \u062A\u0644\u0645\u0633\u0647.",
     ],
   },
   {
     en: [
-      "Thinking otherwise",
+      "Why mar?",
       "Jan 2026",
-      "My handle is my name with a letter missing. I like that. Most good ideas are an ordinary thing with one piece moved.",
+      "The @ already looks like an O, so why write a second one? @mar is Omar. Most good ideas are an ordinary thing with one piece moved. Think otherwise.",
     ],
     ar: [
-      "\u0627\u0644\u062A\u0641\u0643\u064A\u0631 \u0639\u0644\u0649 \u0646\u062D\u0648 \u0622\u062E\u0631",
+      "\u0644\u064A\u0634 mar\u061F",
       "\u064A\u0646\u0627\u064A\u0631 \u0662\u0660\u0662\u0666",
-      "\u0627\u0633\u0645\u064A \u0647\u0646\u0627 \u0647\u0648 \u0627\u0633\u0645\u064A \u0646\u0627\u0642\u0635 \u062D\u0631\u0641. \u064A\u0639\u062C\u0628\u0646\u064A \u0630\u0644\u0643. \u0623\u063A\u0644\u0628 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0627\u0644\u062C\u064A\u062F\u0629 \u0634\u064A\u0621 \u0639\u0627\u062F\u064A \u062D\u064F\u0631\u0651\u0643 \u0645\u0646\u0647 \u062C\u0632\u0621 \u0648\u0627\u062D\u062F.",
+      "\u0639\u0644\u0627\u0645\u0629 @ \u0634\u0643\u0644\u0647\u0627 \u0623\u0635\u0644\u064B\u0627 \u0632\u064A \u062D\u0631\u0641 O\u060C \u0641\u0644\u064A\u0634 \u0623\u0643\u062A\u0628\u0647 \u0645\u0631\u062A\u064A\u0646\u061F \u200E@mar\u200E \u0647\u064A Omar. \u0623\u063A\u0644\u0628 \u0627\u0644\u0623\u0641\u0643\u0627\u0631 \u0627\u0644\u062D\u0644\u0648\u0629 \u0634\u064A \u0639\u0627\u062F\u064A \u062A\u062D\u0631\u0651\u0643 \u0645\u0646\u0647 \u062C\u0632\u0621 \u0648\u0627\u062D\u062F. \u0641\u0643\u0651\u0631 \u0628\u0637\u0631\u064A\u0642\u0629 \u062B\u0627\u0646\u064A\u0629.",
     ],
   },
   {
@@ -209,9 +202,9 @@ var notes = [
       "Code I share gets better than code I keep. Also, strangers fix my typos.",
     ],
     ar: [
-      "\u0644\u0645\u0627\u0630\u0627 \u0627\u0644\u0645\u0635\u062F\u0631 \u0627\u0644\u0645\u0641\u062A\u0648\u062D",
+      "\u0644\u064A\u0634 \u0645\u0641\u062A\u0648\u062D \u0627\u0644\u0645\u0635\u062F\u0631\u061F",
       "\u0623\u0643\u062A\u0648\u0628\u0631 \u0662\u0660\u0662\u0665",
-      "\u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0630\u064A \u0623\u0634\u0627\u0631\u0643\u0647 \u064A\u062A\u062D\u0633\u0646 \u0623\u0643\u062B\u0631 \u0645\u0646 \u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0630\u064A \u0623\u062D\u062A\u0641\u0638 \u0628\u0647. \u0648\u0627\u0644\u063A\u0631\u0628\u0627\u0621 \u064A\u0635\u0644\u062D\u0648\u0646 \u0623\u062E\u0637\u0627\u0626\u064A \u0627\u0644\u0625\u0645\u0644\u0627\u0626\u064A\u0629.",
+      "\u0627\u0644\u0643\u0648\u062F \u0627\u0644\u0644\u064A \u0623\u0634\u0627\u0631\u0643\u0647 \u064A\u0635\u064A\u0631 \u0623\u062D\u0633\u0646 \u0645\u0646 \u0627\u0644\u0644\u064A \u0623\u062E\u0628\u064A\u0647 \u0639\u0646\u062F\u064A. \u0648\u0628\u0639\u062F\u064A\u0646 \u0641\u064A\u0647 \u0646\u0627\u0633 \u0645\u0627 \u0623\u0639\u0631\u0641\u0647\u0645 \u064A\u0635\u0644\u0651\u062D\u0648\u0646 \u0623\u062E\u0637\u0627\u0626\u064A \u0627\u0644\u0625\u0645\u0644\u0627\u0626\u064A\u0629.",
     ],
   },
 ];
@@ -241,17 +234,9 @@ var voiceLines = {
     ar: "تمام.",
     repeat: true,
   },
-  trash: {
-    en: "Oh, I already emptied it.",
-    ar: "أوه، أنا فضّيتها من قبل.",
-  },
   p0: {
     en: "I should put all my notes in here.",
     ar: "لازم أجمع ملاحظاتي كلها هنا.",
-  },
-  p1: {
-    en: "I don't think my computer can run that one.",
-    ar: "ما أتوقع جهازي يشغّل ذا.",
   },
   p2: {
     en: "How long till the next prayer?",
@@ -261,9 +246,9 @@ var voiceLines = {
     en: "I always end up using yellow.",
     ar: "كل مرة أرجع للأصفر.",
   },
-  p4: {
-    en: "When did I last update my GitHub?",
-    ar: "متى آخر مرة حدّثت GitHub؟",
+  p5: {
+    en: "That drive looks a lot shorter on the map.",
+    ar: "المشوار على الخريطة شكله أقصر بكثير.",
   },
   note: {
     en: "I remember writing this. I have no idea what it means.",
@@ -316,6 +301,22 @@ var voiceLines = {
   power: {
     en: "Come on, boot up.",
     ar: "يلا عاد، اشتغل.",
+  },
+  glassesOn: {
+    en: "Ah, now I can actually read.",
+    ar: "أخيرًا صرت أشوف.",
+  },
+  glassesOff: {
+    en: "My eyes need a break anyway.",
+    ar: "عيوني تبغى راحة أصلًا.",
+  },
+  filmAsk: {
+    en: "Grab a snack, it's three minutes.",
+    ar: "جيب لك شي تاكله، ترا ثلاثه دقايق.",
+  },
+  filmDone: {
+    en: "Too much? …Yeah, a little much.",
+    ar: "زودتها؟ …إيه، زودتها شوي.",
   },
   corny: {
     en: "ah that was corny I'm ngl...",
@@ -453,6 +454,21 @@ function playNoise(i, t = {}) {
 }
 var lastHoverSound = 0;
 var sfx = {
+  // Glasses: a wrist swish, then both hinges snapping open a beat apart.
+  hingeSnap: () => {
+    playNoise(0.09, { f: 1400, q: 0.6, vol: 0.035, att: 0.03 });
+    for (const [delay, pitch] of [[0.035, 1], [0.062, 0.86]]) {
+      playNoise(0.018, { f: 5200 * pitch, q: 2.5, vol: 0.09, delay });
+      playTone(3100 * pitch, 0.022, { type: "triangle", vol: 0.04, delay });
+    }
+  },
+  // Folding is softer: two dull ticks as the temples close.
+  hingeFold: () => {
+    for (const [delay, pitch] of [[0, 1], [0.07, 0.9]]) {
+      playNoise(0.014, { f: 3600 * pitch, q: 2, vol: 0.06, delay });
+      playTone(1900 * pitch, 0.016, { type: "triangle", vol: 0.025, delay });
+    }
+  },
   click: () => {
     playTone(1100, 0.03, {
       vol: 0.05,
@@ -715,6 +731,9 @@ function wrapText(i, t, e = 11, n = 600) {
 }
 var screenReveal = 1;
 function quantizeScreen() {
+  // At clear-text density the screen shader maps colours to the inks instead:
+  // reading 800x600 pixels back every frame costs too much.
+  if (screenScale > 1 && screenReveal >= 1) return;
   let i = screenCtx.getImageData(0, 0, screenCanvas.width, screenCanvas.height);
   let t = i.data;
   for (let e = 0, n = 0; e < t.length; e += 4, n++) {
@@ -757,12 +776,13 @@ var deskUI = createOS({
   line: drawLine,
   outline: strokeRect,
   model: drawProjectModel,
-  language: toggleLanguage,
   diskMounted: () => floppy.mounted,
-  ejectDisk: () => floppy.requestEject(performance.now()),
+  // The disk and the glasses both need the left hand.
+  ejectDisk: () => floppy.requestEject(Math.max(performance.now(), glassesMotion.freeAt)),
   listenToFile,
   toggleSound: toggleSound,
   toggleMusic: toggleMusic,
+  toggleClear: () => toggleClear(),
   shutdown: shutDown,
   storage: storage,
   editor: () => scratch,
@@ -785,7 +805,7 @@ var SHORT_LINES = {
 var lineReadTime = (i) => Math.max(1300, Math.min(2600, 500 + i * 30));
 var lineHoldTime = (i) => Math.max(2800, i * 55);
 function spokenKey(id) {
-  return id === "keys" || id === "copied" ? state.L + "-" + id : id;
+  return id === "keys" || id === "copied" || /^p\d+$/.test(id) ? state.L + "-" + id : id;
 }
 function say(id) {
   const line = voiceLines[id];
@@ -897,7 +917,7 @@ var CURSOR_SPRITE = [
   ".....##",
 ];
 function drawCursor() {
-  if (!pointer.seen) return;
+  if (!pointer.seen || deskUI.hideCursor) return;
   let i = pointer.x;
   let t = pointer.y;
   CURSOR_SPRITE.forEach((e, n) =>
@@ -1099,7 +1119,7 @@ function paintTexture(i, t, e, n = {}) {
   let a = () => {
     if (!n.pixel) return;
     let o = s.getContext("2d");
-    let l = o.getImageData(0, 0, i, t);
+    let l = o.getImageData(0, 0, s.width, s.height);
     let c = l.data;
     for (let h = 0; h < c.length; h += 4) {
       let f = c[h];
@@ -1121,14 +1141,16 @@ function paintTexture(i, t, e, n = {}) {
   return (
     a(),
     n.pixel && (r.magFilter = NearestFilter),
-    textureRefreshers.push(() => {
-      let o = s.getContext("2d");
-      o.setTransform(1, 0, 0, 1, 0, 0);
-      o.clearRect(0, 0, i, t);
-      e(o, i, t);
-      a();
-      r.needsUpdate = true;
-    }),
+    textureRefreshers.push(
+      (r.userData.redraw = () => {
+        let o = s.getContext("2d");
+        o.setTransform(1, 0, 0, 1, 0, 0);
+        o.clearRect(0, 0, s.width, s.height);
+        e(o, i, t);
+        a();
+        r.needsUpdate = true;
+      }),
+    ),
     (r.colorSpace = SRGBColorSpace),
     n.repeat && ((r.wrapS = r.wrapT = RepeatWrapping), r.repeat.set(...n.repeat)),
     (r.anisotropy = 4),
@@ -1198,6 +1220,25 @@ screenTexture.colorSpace = SRGBColorSpace;
 screenTexture.magFilter = NearestFilter;
 screenTexture.minFilter = LinearMipmapLinearFilter;
 screenTexture.anisotropy = 8;
+// Clear text (the desk glasses) redraws the same 400x300 layout at twice the
+// pixel density, so letters keep their shape instead of breaking into blocks.
+const clearInk = { value: 0 };
+function setScreenScale(scale) {
+  if (scale === screenScale) return;
+  screenScale = scale;
+  clearInk.value = scale > 1 ? 1 : 0;
+  screenCanvas.width = 400 * scale;
+  screenCanvas.height = 300 * scale;
+  screenCtx.setTransform(scale, 0, 0, scale, 0, 0);
+  screenCtx.imageSmoothingEnabled = false;
+  screenTexture.dispose();
+  screenTexture.needsUpdate = true;
+  drawScreen.wasOff = 0;
+  const paper = noteTexture.image;
+  paper.width = paper.height = 96 * scale;
+  noteTexture.dispose();
+  noteTexture.userData.redraw();
+}
 var screenGeometry = new PlaneGeometry(2.72, 2.04, 28, 21);
 {
   let i = screenGeometry.attributes.position;
@@ -1224,9 +1265,15 @@ let photoVersion = 0;
 // Keep the decoded frame on the GPU. Only the 400x300 visibility mask
 // passes through the OS canvas, so window chrome and the cursor still occlude it.
 const videoMap = { value: null };
+const filmColor = { value: 0 };
+const videoGain = { value: 1 };
+const afterglow = createAfterglow(videoMap, reducedMotion);
 const videoRect = { value: new Float32Array([0, 0, 1, 1]) };
 let videoStamp;
 function updateVideoTexture(surface) {
+  // 1: the film in full colour. 2: work videos, mostly colour with a hint of print.
+  filmColor.value = surface?.film === "soft" ? 2 : surface?.film ? 1 : 0;
+  videoGain.value = surface?.natural ? 1 / 1.1 : 1;
   if (videoMap.value && videoMap.value.image !== surface?.source) {
     videoMap.value.dispose();
     videoMap.value = null;
@@ -1252,16 +1299,42 @@ function updateVideoTexture(surface) {
 screenMaterial.onBeforeCompile = (shader) => {
   shader.uniforms.photoMap = { value: photoTexture };
   shader.uniforms.videoMap = videoMap;
+  shader.uniforms.filmColor = filmColor;
+  shader.uniforms.videoGain = videoGain;
+  shader.uniforms.clearInk = clearInk;
   shader.uniforms.videoRect = videoRect;
   shader.fragmentShader = `
     uniform sampler2D photoMap;
     uniform sampler2D videoMap;
+    uniform float filmColor;
+    uniform float videoGain;
     uniform vec4 videoRect;
+    uniform float clearInk;
+    // The same three inks as quantizeScreen, with a soft step so letters keep
+    // their anti-aliased edges.
+    vec3 inked(vec3 rgb) {
+      vec3 c = sRGBTransferOETF(vec4(rgb, 1.)).rgb * 255.;
+      vec3 ink = c.r > 150. && c.g < 110. && c.b < 110. ? vec3(214., 52., 34.)
+        : mix(vec3(16., 18., 16.), vec3(226., 232., 222.), smoothstep(110., 170., dot(c, vec3(.3, .59, .11))));
+      return sRGBTransferEOTF(vec4(ink / 255., 1.)).rgb;
+    }
+    // Seen from afar, mipmaps blend thin letters into greys: keep those tones
+    // instead of snapping them to paper, or the text vanishes.
+    vec3 inkedFar(vec3 rgb, vec2 uv) {
+      vec2 tex = uv * vec2(800., 600.);
+      float texels = max(length(dFdx(tex)), length(dFdy(tex)));
+      vec3 c = sRGBTransferOETF(vec4(rgb, 1.)).rgb * 255.;
+      vec3 tone = c.r > 150. && c.g < 110. && c.b < 110. ? vec3(214., 52., 34.)
+        : mix(vec3(16., 18., 16.), vec3(226., 232., 222.), clamp(dot(c, vec3(.3, .59, .11)) / 255., 0., 1.));
+      vec3 far = sRGBTransferEOTF(vec4(tone / 255., 1.)).rgb;
+      return mix(inked(rgb), far, smoothstep(1.2, 2.4, texels));
+    }
     // Use the My Files print pattern at display resolution to prevent moiré when scaled.
     vec3 printedVideo(vec2 screenUV) {
       vec2 pos = vec2(screenUV.x, 1.0 - screenUV.y) * vec2(400., 300.) - videoRect.xy;
       vec2 uv = pos / videoRect.zw;
       vec3 rgb = texture2D(videoMap, vec2(uv.x, 1.0 - uv.y)).rgb;
+      if (filmColor > .5 && filmColor < 1.5) return sRGBTransferEOTF(vec4(rgb, 1.)).rgb;
       const float dots[16] = float[16](${threshold.map(n => n.toFixed(1)).join(", ")});
       ivec2 cell = ivec2(mod(floor(gl_FragCoord.xy), 4.0));
       float cutoff = (dots[cell.y * 4 + cell.x] + 0.5) / 16.0;
@@ -1270,15 +1343,17 @@ screenMaterial.onBeforeCompile = (shader) => {
       float green = max(0., rgb.g - max(rgb.r, rgb.b)) * 1.7;
       vec3 printColor = (vec3(16., 18., 16.) + vec3(210., 214., 206.) * level) / 255.;
       printColor += vec3(0., green, -green);
-      vec3 filtered = clamp(mix(rgb, printColor, .66), 0., 1.);
+      // Work videos (filmColor 2) keep most of their colour under a light print.
+      vec3 filtered = clamp(mix(rgb, printColor, filmColor > 1.5 ? .2 : .66), 0., 1.);
       return sRGBTransferEOTF(vec4(filtered, 1.)).rgb;
     }
   ` + shader.fragmentShader.replace(
     "#include <map_fragment>",
     `vec4 ui = texture2D(map, vMapUv);
-     if (ui.a < .74) diffuseColor.rgb *= printedVideo(vMapUv);
+     // The screen glows at 1.1 when on; videoGain undoes that for very white videos.
+     if (ui.a < .74) diffuseColor.rgb *= printedVideo(vMapUv) * videoGain;
      else if (ui.a < .99) diffuseColor.rgb *= texture2D(photoMap, vMapUv).rgb;
-     else diffuseColor.rgb *= ui.rgb;`,
+     else diffuseColor.rgb *= clearInk > .5 ? inkedFar(ui.rgb, vMapUv) : ui.rgb;`,
   );
 };
 var screenMesh = new Mesh(screenGeometry, screenMaterial);
@@ -1312,6 +1387,8 @@ var noteTexture = paintTexture(
   96,
   96,
   (i, t, e) => {
+    // Drawn at the screen's pixel density, so the glasses sharpen it too.
+    i.setTransform(screenScale, 0, 0, screenScale, 0, 0);
     i.fillStyle = "#fff";
     i.fillRect(0, 0, t, e);
     i.fillStyle = "#f00";
@@ -1536,6 +1613,34 @@ var FLOPPY_REST = {
 decalMaterials.push(studio.disk(floppyRig, decalMaterial));
 floppyRig.position.copy(FLOPPY_REST.p);
 floppyRig.rotation.y = FLOPPY_REST.r;
+var glassesRig = new Group();
+scene.add(glassesRig);
+glassesRig.position.set(2.75, 2.35, 7.2);
+glassesRig.rotation.y = Math.PI - 0.42;
+glassesRig.scale.setScalar(1.25);
+const glasses = studio.glasses(glassesRig);
+// The frame leaves the cloth's rig so the hand can carry it in world space.
+glassesRig.updateWorldMatrix(true, true);
+scene.attach(glasses.frame);
+const glassesMotion = createGlasses(glasses, camera, {
+  worn: state.clear,
+  screenDistance: () => camera.position.distanceTo(screenCenter),
+  wear: (on) => {
+    state.clear = on;
+    setScreenScale(on ? 2 : 1);
+    storage("mo-clear", on ? "on" : "off");
+    say(on ? "glassesOn" : "glassesOff");
+  },
+  tap: () => sfx.click(),
+  snap: () => sfx.hingeSnap(),
+  fold: () => sfx.hingeFold(),
+});
+setScreenScale(state.clear ? 2 : 1);
+function toggleClear() {
+  if (floppyBusy() || gift) return;
+  if (glassesMotion.begin(performance.now())) sfx.click();
+}
+const floppyBusy = () => !floppy.onDesk && !floppy.mounted;
 [powerButton, powerLed].forEach((i) => (i.userData.kind = "power"));
 var fadeMaterials = [];
 computer.traverse((i) => {
@@ -1694,7 +1799,9 @@ function placeCamera(i, t, e) {
   const height = Math.min(0.9, 1 - footer - header);
   const a = Math.max(1.02 / Math.tan(s / 2) / height, 1.36 / Math.tan(r / 2) / 0.95);
   if (camera.aspect > 0.88) n.y += (1.02 * (header - footer)) / height;
-  let o = vec3(n.x, n.y, n.z - a);
+  // Ease back just enough to see the light escape around the monitor.
+  const room = afterglow.distance * smoothstep(.9, 1.55, camera.aspect);
+  let o = vec3(n.x, n.y, n.z - a * (1 + room * .37));
   let l = saturate((1 - camera.aspect) / 0.5);
   let c = CLOSE_EYE.clone().add(vec3(0.12 * l, 0.53 + 1.2 * l, -1.14 - 2.65 * l));
   let h = CLOSE_TARGET.clone().add(vec3(0.05 * l, 0.62 - 0.64 * l, -0.6 * l));
@@ -1757,6 +1864,7 @@ var pickTargets = () => [
   ...mug.children,
   ...lamp.children,
   ...(floppy.onDesk ? floppyRig.children : []),
+  ...glasses.parts.filter((part) => part.parent.visible),
   powerButton,
   powerLed,
 ];
@@ -1862,6 +1970,8 @@ var outsideTap = null;
 glCanvas.addEventListener("pointerdown", (i) => {
   if (i.button !== 0) return;
   if (i.pointerType !== "mouse") i.preventDefault();
+  // mousedown keeps focus where it is, so hand keys back to the desk after a top-bar click.
+  if (document.activeElement?.closest("#top,#srnav")) document.activeElement.blur();
   ensureAudio();
   if (state.musicOn) startMusic();
   byId("hint").classList.add("heard");
@@ -2250,7 +2360,7 @@ function dispatchDeskKey(event) {
     if (inspected === note) sfx.paper();
     return true;
   }
-  if (deskUI.menu) return deskUI.key(event);
+  if (deskUI.cinemaOpen || deskUI.menu) return deskUI.key(event);
   const win = activeApp();
   if (event.key === "Escape" && win?.expanded) {
     win.expanded = false;
@@ -2472,7 +2582,7 @@ const floppy = createFloppy(floppyRig, FLOPPY_REST, computer, driveLight, ejectB
 });
 function useObject(i) {
   if (i === "strap") {
-    if (stage !== 1 || glide || coffee.drinking || held.size || listening ||
+    if (stage !== 1 || glide || coffee.drinking || held.size || listening || glassesMotion.busy ||
         (!floppy.onDesk && !floppy.mounted) || deskVoice?.coughPose()?.lift) return;
     if (state.soundOn && state.L === "en") deskVoice?.prepareGift();
     gift = { start: performance.now(), phase: 0, point: strapStart.clone(), leaving: false };
@@ -2481,7 +2591,10 @@ function useObject(i) {
     lampOn = !lampOn;
     sfx.lamp();
     say("lamp");
-  } else if (i === "floppy") floppy.begin(performance.now());
+  } else if (i === "floppy") {
+    if (!glassesMotion.busy) floppy.begin(performance.now());
+  }
+  else if (i === "glasses") toggleClear();
   else if (i === "eject") deskUI.eject();
   else if (i === "power") {
     sfx.power();
@@ -2708,6 +2821,7 @@ var asciiMaterial = new ShaderMaterial({
   depthTest: false,
   depthWrite: false,
   uniforms: {
+    ...afterglow.uniforms,
     tSrc: {
       value: asciiTarget.texture,
     },
@@ -2738,9 +2852,10 @@ var asciiMaterial = new ShaderMaterial({
   float b2(vec2 a){ a = floor(a); return fract(dot(a, vec2(.5, a.y * .75))); }
   float bayer(vec2 a){ return (b2(.25 * a) * .25 + b2(.5 * a)) * .25 + b2(a); }
   bool red(vec3 c){ return c.r > .34 && c.r > 2.48 * c.g && c.r > 2.48 * c.b; }
+  ${roomLight}
   void main(){
     vec2 fc = gl_FragCoord.xy; vec3 col; vec4 raw = texture2D(tSrc, vUv);
-    if (mode > 0 && raw.a < .5) { gl_FragColor = vec4(pow(clamp(raw.rgb, 0., 1.), vec3(1./2.2)), 1.); return; }
+    if (raw.a < .5) { gl_FragColor = vec4(pow(clamp(raw.rgb, 0., 1.), vec3(1./2.2)), 1.); return; }
     vec3 INK = vec3(.063,.07,.063), PAPER = vec3(.89,.91,.87), CREAM = vec3(.93,.9,.84);
     if (mode == 1) { /* 1-bit */
       float pitch = max(1., floor(px * 1.25)); vec2 c = floor(fc / pitch); vec2 uv = (c + .5) * pitch / res; vec3 s = src(uv); float L = lum(s);
@@ -2767,6 +2882,7 @@ var asciiMaterial = new ShaderMaterial({
       bool on = L < bayer(c) * .95 || length(vec2(lx,ly)) > .14; float d = length(fract(fc / cell) - .5) * cell.x; float dot_ = 1. - smoothstep(1.2*px, 1.8*px, d);
       col = mix(PAPER, red(s) ? vec3(.84,.2,.13) : INK, on ? dot_ : 0.);
     } else col = src(vUv);
+    if (spill > 0.) col = projectFilm(col, vUv);
     gl_FragColor = vec4(col, 1.);
   }`,
 });
@@ -2813,9 +2929,10 @@ function adjustPlaybackResolution(focused, playing) {
   if (next < ratio - .05) previewRatio = next;
 }
 function render() {
-  const fixedView = view === 1 && deskUI.videoSurface && inspectView < .001;
+  const fixedView = view === 1 && deskUI.videoSurface && !afterglow.moving && inspectView < .001;
   adjustPlaybackResolution(fixedView, deskUI.videoSurface?.source.paused === false);
-  if (((screenSheen.visible = !renderStyle.mode), !renderStyle.mode)) {
+  screenSheen.visible = !renderStyle.mode && !afterglow.active;
+  if (screenSheen.visible) {
     cachedRoom = false;
     renderer.setRenderTarget(null);
     renderer.render(scene, camera);
@@ -2830,16 +2947,18 @@ function render() {
   asciiMaterial.uniforms.res.value.set(i, t);
   asciiMaterial.uniforms.mode.value = renderStyle.mode;
   asciiMaterial.uniforms.px.value = renderer.getPixelRatio();
+  afterglow.render(renderer, camera, screenMesh, asciiCamera, deskUI.videoSurface);
   renderer.setRenderTarget(asciiTarget);
   renderer.setClearAlpha(1);
-  if (fixedView && cachedRoom) {
+  const canCacheRoom = fixedView && !glassesMotion.busy;
+  if (canCacheRoom && cachedRoom) {
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(screenMesh, camera);
     renderer.autoClear = true;
   } else {
     renderer.render(scene, camera);
-    cachedRoom = Boolean(fixedView);
+    cachedRoom = Boolean(canCacheRoom);
   }
   renderer.setRenderTarget(null);
   renderer.render(asciiScene, asciiCamera);
@@ -2911,7 +3030,7 @@ function frame(i) {
   let r = view > 0.22;
   if (
     ((room.visible = r),
-    [keyboard, mousePad, mouseRig, mouseCable, mug, lamp].forEach((g) => (g.visible = r)),
+    [keyboard, mousePad, mouseRig, mouseCable, mug, lamp, glassesRig].forEach((g) => (g.visible = r)),
     wordmark)
   ) {
     let g = wordmark.userData;
@@ -2967,7 +3086,6 @@ function frame(i) {
     inspectView += (inspectTarget - inspectView) * Math.min(1, t * (reducedMotion ? 12 : 4));
   }
   updateGift(i, elapsed);
-  placeCamera(view, lookX, lookY);
   if (view > 0.42 && !poweredOn) {
     poweredOn = true;
     setPower(true);
@@ -2977,6 +3095,12 @@ function frame(i) {
     setTimeout(() => say("desk"), 200);
   }
   decalMaterials.forEach((g) => g.color.setScalar(0.3 + 0.62 * lampLevel + 0.1 * s));
+  // Leaving the desk pauses the film, and its light never reaches the title.
+  if (!deskActive()) deskUI.pauseFilm();
+  afterglow.update(deskUI.videoSurface, t, smoothstep(0.33, 0.44, view));
+  placeCamera(view, lookX, lookY);
+  // Toggling clear text resizes and clears the canvas. Paint it afterwards.
+  const glassesPose = glassesMotion.update(i);
   if (drawScreen(i)) screenTexture.needsUpdate = true;
   updateVideoTexture(deskUI.videoSurface);
   if (photoVersion !== deskUI.photoVersion) {
@@ -2993,7 +3117,7 @@ function frame(i) {
   handsRig.visible = o > 0.001;
   handsRig.position.set(0, -3.2 * (1 - o), -2.2 * (1 - o));
   coffeePhase = coffee.update(i);
-  const diskPose = floppy.update(i);
+  const diskPose = floppy.update(i) || glassesPose;
   const available = stage > 0 && !glide && state.mode === "desk" &&
     !document.hidden && document.hasFocus() && !listening && !gift && !inspectTarget &&
     !diskPose && !mouseHeld && !pressHit && !held.size && !taps.size && !mouseMotion.busy;
@@ -3026,7 +3150,7 @@ function frame(i) {
     camera.translateZ(-0.027 * nod);
   }
   animateHands(i, t, diskPose, cover, idlePose);
-  if (!r) floppyRig.visible = false;
+  if (!r) floppyRig.visible = glasses.frame.visible = false;
   ejectButton.material.emissive.setHex(
     floppy.canEject() ? (hoverKind === "eject" ? 0xff3808 : 0x651400) : 0,
   );

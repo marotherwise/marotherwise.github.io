@@ -1,24 +1,27 @@
-import { marks } from "./marks.js";
-import { smallMark, pixels, stampMark } from "../mark.js";
-import { contents } from "../../files/index.js?v=1214s";
+import { marks } from "./marks.js?v=1216w";
+import { createCinema } from "./cinema.js?v=1217m";
+import { smallMark, pixels, stampAvatar, smallAvatar } from "../mark.js?v=1216w";
+import { contents } from "../../files/index.js?v=1216w";
 import { landscape } from "./landscape.js";
 import { applyPrint } from "./print.js";
-import { mail } from "../portfolio.js?v=1215j";
+import { mail } from "../portfolio.js?v=1217k";
 
 // Artwork and UI share the CRT's native 400 × 300 pixel grid.
 // Mark photo pixels for the CRT pass. Opaque windows and the cursor overwrite this flag.
 export const PHOTO_ALPHA=250, VIDEO_ALPHA=128;
 const ink="#000", paper="#fff", red="#f00";
-const inside=(p,r)=>r&&p.x>=r.x&&p.x<r.x+r.w&&p.y>=r.y&&p.y<r.y+r.h;
+// While a modal is up, nothing drawn behind it reacts to the pointer.
+let veiled=false;
+const inside=(p,r)=>!veiled&&r&&p.x>=r.x&&p.x<r.x+r.w&&p.y>=r.y&&p.y<r.y+r.h;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound,say,
-  text,measure,wrap,box,line,outline,model,language,toggleSound,toggleMusic,shutdown,
+  text,measure,wrap,box,line,outline,model,toggleSound,toggleMusic,toggleClear,shutdown,
   storage,editor,drawEditor,reduced,listenToFile,diskMounted,ejectDisk}) {
   const recording=new Audio();
   let player=null,videoSurface=null;
   function syncPlayback(){
-    listenToFile(!recording.paused || (!!player && !player.video.paused));
+    listenToFile(cinema.playing || !recording.paused || (!!player && !player.video.paused));
   }
   function pauseVideo(){
     player?.video.pause();
@@ -47,14 +50,14 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       if(win.video===video && error.name!=="AbortError")win.playFailed=true;
     });
   }
-  function openVideo(win,url){
+  function openVideo(win,url,poster){
     const video=document.createElement("video");
     video.playsInline=true;
     video.preload="auto";
     video.src=url;
     win.preview=true;
     win.poster=new Image();
-    win.poster.src=new URL("../../assets/videos/sharp-preview.jpg",import.meta.url).href;
+    win.poster.src=poster;
     win.frameNumber=0;
     if(video.requestVideoFrameCallback){
       const decoded=()=>{
@@ -68,6 +71,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     video.onplaying=video.onpause=video.onended=video.onerror=syncPlayback;
   }
   function syncVideoSound(){
+    cinema.syncSound();
     if(player)player.video.muted=!state.soundOn;
   }
   let failed=false, loading=false, requestedFile=null, clipURL=null, track=null;
@@ -123,12 +127,12 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   recording.onerror=()=>{failed=true;pauseFile()};
   const ar=()=>state.L==="ar", tr=(en,arabic)=>ar()?arabic:en;
   const local=()=>strings[state.L];
-  const windows=[], icons=["work","about","notes","contact","trash"];
-  const metrics={files:[364,248],work:[304,213],about:[296,166],notes:[302,185],contact:[314,250],mail:[328,250],
-    trash:[216,101],pc:[265,132],scratch:[303,195],p:[318,201],n:[294,184]};
+  const windows=[], icons=["work","about","notes","contact"];
+  const metrics={files:[364,248],work:[304,213],about:[296,178],notes:[302,185],contact:[314,214],mail:[328,250],
+    pc:[265,132],scratch:[303,195],p:[318,201],n:[294,184]};
   const wallpapers=[];
   let style=clamp(parseInt(storage("mo-wallpaper"),10)||0,0,2);
-  let pendingLink=null,selection=-1, menu=false, menuIndex=-1, drag=null, serial=0;
+  let pendingLink=null,selection=-1, menu=false, menuIndex=-1, drag=null, serial=0, scrubbing=null;
   let shortcuts=[],bar=[],tasks=[],items=[],hovered=null;
   const active=()=>windows.reduce((best,w)=>!w.hidden&&(!best||w.z>best.z)?w:best,null);
   const top=()=>windows.slice().sort((a,b)=>b.z-a.z);
@@ -144,6 +148,8 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     if(shadow)box(x+shadow,y+shadow,w,h);
     box(x,y,w,h,paper);outline(x,y,w,h);
   }
+  const cinema=createCinema({ctx,box,outline,line,text,center,panel,tr,inside,pointer,state,sound,
+    toggleSound,say,videoAlpha:VIDEO_ALPHA,syncPlayback,beforePlay(){pauseFile();pauseVideo()}});
   function drawMark(x,y) {
     pixels(smallMark,(i,j)=>box(x+i,y+j,1,1,red));
   }
@@ -164,7 +170,11 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   // Release inside the shortcut to follow it, including on touchscreens.
   function activate(hit) {
     if(hit?.url)pendingLink=hit;
-    else hit?.fn(pointer);
+    else{
+      hit?.fn(pointer);
+      // Seek bars keep following the pointer until it is released.
+      if(hit?.scrub)scrubbing=hit;
+    }
   }
   function icon(id,x,y) {
     if(id==="work") {
@@ -181,10 +191,6 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       panel(x+4,y+3,23,22);box(x+5,y+4,21,4,red);
       for(let i=7;i<26;i+=4)box(x+i,y,2,5);
       for(let j=11;j<22;j+=4)box(x+8,y+j,j===19?9:14,1);
-    } else if(id==="trash") {
-      panel(x+6,y+7,18,18);panel(x+11,y+1,8,5,0);panel(x+4,y+4,22,4,1);
-      for(let i=10;i<23;i+=4)box(x+i,y+11,1,11);
-      box(x+7,y+8,16,2,red);
     } else {
       panel(x+1,y+1,28,20);panel(x+3,y+21,25,4,1);
       box(x+4,y+4,22,13);box(x+9,y+7,2,4,paper);box(x+19,y+7,2,4,paper);
@@ -194,7 +200,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   function boot(ms) {
     box(0,0,400,300,paper);
-    stampMark(ctx,183,93,2);
+    stampAvatar(ctx,170,78,2,{k:ink,p:paper,r:red,s:ink});
     center("marotherwise",200,150,18);
     outline(130,166,140,10);
     const progress=clamp((ms-160)/1900,0,1);
@@ -219,14 +225,17 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     menu=false;
     const existing=windows.find(w=>w.id===id);
     if(existing){focus(existing);sound.click();return}
-    const videoURL=id.startsWith("p:") && projects[+id.slice(2)].video;
+    const project=id.startsWith("p:") ? projects[+id.slice(2)] : null;
+    const videoURL=project?.video;
     const [width,height]=videoURL?[376,246]:metrics[id.split(":")[0]]||metrics.about;
     const shift=windows.length%4*6;
     const win={id,w:width,h:height,x:videoURL?Math.round((400-width)/2):((id==="files"?400:333)-width)/2+shift,y:30+shift,
       hits:[],t:performance.now()};
-    if(videoURL)openVideo(win,videoURL);
+    // Arabic mirrors the desktop: icons sit on the left, so windows open to the right.
+    if(ar()&&!videoURL&&id!=="files")win.x=400-win.x-width;
+    if(videoURL){win.natural=!!project.natural;openVideo(win,videoURL,project.poster);}
     fit(win);windows.push(win);focus(win);sound.open();
-    say(id.startsWith("p:")?"p"+id.slice(2):id.startsWith("n:")?"note":id);
+    say(project ? project.voice : id.startsWith("n:") ? "note" : id);
   }
   function eject(){
     const fileWindow=windows.find(w=>w.id==="files");
@@ -236,6 +245,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   function close(win) {
     closeVideo(win);
     if(win.id==="files"){
+      cinema.close();
       pauseFile();
       ejectDisk();
     }
@@ -259,6 +269,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     sound.click();
   }
   function reset(){
+    cinema.close();
     closeVideo(player);
     if(windows.some(w=>w.id==="files"))ejectDisk();
     tasks=[];
@@ -269,7 +280,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     if(!wallpapers[style])wallpapers[style]=landscape(style);
     ctx.drawImage(wallpapers[style],0,0);
     shortcuts=icons.map((id,i)=>{
-      const x=362,y=29+i*49,title=label(id);
+      const x=ar()?38:362,y=29+i*49,title=label(id);
       const area={id,x:x-37,y:y-3,w:74,h:48,fn:()=>open(id)};
       const hot=selection===i||inside(pointer,area)&&!menu&&!windows.some(w=>!w.hidden&&inside(pointer,w));
       if(hot)box(x-19,y-3,39,34,red);
@@ -283,45 +294,47 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   function toolbar(){
     bar=[];items=[];
     box(0,0,400,20,paper);box(0,19,400,1);
-    const hot=menu||pointer.y<19&&pointer.x>=0&&pointer.x<118;
-    if(hot)box(0,0,118,19);
-    drawMark(5,5);
-    text("marotherwise",20,14,{s:12,w:700,c:hot?paper:ink,dir:"ltr"});
-    for(let j=0;j<4;j++)box(107+j,8+j,7-j*2,1,hot?paper:ink);
-    bar.push({x:0,y:0,w:118,h:20,fn:()=>{menu=true;menuIndex=-1;sound.menu()}});
+    // Arabic mirrors the bar: the menu on the right, sound and clock on the left.
+    const rtl=ar(),mx=(x,w=0)=>rtl?400-x-w:x;
+    const mb=mx(0,118);
+    const hot=menu||!veiled&&pointer.y<19&&pointer.x>=mb&&pointer.x<mb+118;
+    if(hot)box(mb,0,118,19);
+    stampAvatar(ctx,mb+4,5,1,{k:ink,p:paper,r:red,s:ink},smallAvatar);
+    text("marotherwise",mb+20,14,{s:12,w:700,c:hot?paper:ink,dir:"ltr"});
+    for(let j=0;j<4;j++)box(mb+107+j,8+j,7-j*2,1,hot?paper:ink);
+    bar.push({x:mb,y:0,w:118,h:20,fn:()=>{menu=true;menuIndex=-1;sound.menu()}});
     const w=active(),title=w?label(w.id):tr("Desktop","سطح المكتب");
-    box(118,4,1,11);
-    text(title,126,14,{s:measure(title,11,600)>133?9:11,w:600,a:"left"});
+    box(mx(118,1),4,1,11);
+    text(title,rtl?274:126,14,{s:measure(title,11,600)>133?9:11,w:600,a:rtl?"right":"left"});
     const date=new Date();
     const clock=[date.getHours(),date.getMinutes()].map(n=>String(n).padStart(2,"0")).join(":");
-    text(clock,393,14,{a:"right",s:11,w:700,dir:"ltr"});
-    const lang={x:266,y:0,w:55,h:19,fn:language},snd={x:325,y:0,w:24,h:19,fn:toggleSound};
-    if(inside(pointer,lang))box(266,0,55,19);
-    center(local().lang,294,14,11,inside(pointer,lang)?paper:ink);
-    box(322,4,1,11);box(350,4,1,11);
+    text(clock,rtl?7:393,14,{a:rtl?"left":"right",s:11,w:700,dir:"ltr"});
+    // Language lives in the page header, so the bar keeps only sound and the clock.
+    const sx=mx(325,24),snd={x:sx,y:0,w:24,h:19,fn:toggleSound};
+    box(sx-3,4,1,11);box(sx+25,4,1,11);
     const c=inside(pointer,snd)?red:ink;
-    for(let i=0;i<6;i++)box(330+i,8-Math.floor(i/2),1,4+2*Math.floor(i/2),c);
-    if(state.soundOn){box(338,8,1,4,c);box(341,6,1,8,c)}
-    else{line(338,7,343,12,red);line(343,7,338,12,red)}
-    bar.push(lang,snd);
+    for(let i=0;i<6;i++)box(sx+5+i,8-Math.floor(i/2),1,4+2*Math.floor(i/2),c);
+    if(state.soundOn){box(sx+13,8,1,4,c);box(sx+16,6,1,8,c)}
+    else{line(sx+13,7,sx+18,12,red);line(sx+18,7,sx+13,12,red)}
+    bar.push(snd);
     if(!menu)return;
     const commands=[
       [local().about,()=>open("pc")],
-      [tr("Notepad","دفتر"),()=>open("scratch")],
       [tr("Wallpaper","الخلفية")+"  "+[tr("Sunset","غروب"),tr("Night","ليل"),tr("Classic","كلاسيكي")][style],
         ()=>{style=(style+1)%3;storage("mo-wallpaper",String(style))}],
+      [state.clear?local().clearOn:local().clearOff,toggleClear],
       [state.soundOn?local().soundOn:local().soundOff,toggleSound],
       [state.musicOn?local().musicOn:local().musicOff,toggleMusic],
-
-      [local().lang,language],[local().off,shutdown]
+      [local().off,shutdown]
     ];
-    panel(1,19,176,commands.length*22+5,3);
+    const px=rtl?223:1;
+    panel(px,19,176,commands.length*22+5,3);
     items=commands.map(([title,fn],i)=>{
-      const r={x:3,y:21+i*22,w:172,h:22,fn};
+      const r={x:px+2,y:21+i*22,w:172,h:22,fn};
       const hover=inside(pointer,r)||i===menuIndex;
       if(hover)box(r.x,r.y,r.w,r.h);
-      else if(i===1||i===3||i===5||i===6)for(let x=5;x<173;x+=2)box(x,r.y,1,1);
-      write(title,12,r.y+15,153,12,600,hover?paper:ink);
+      else if(i===1||i===5)for(let x=px+4;x<px+172;x+=2)box(x,r.y,1,1);
+      write(title,px+11,r.y+15,153,12,600,hover?paper:ink);
       return r;
     });
   }
@@ -345,9 +358,6 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
         box(x+5,y+3,1,2,paper);box(x+10,y+3,1,2,paper);box(x+6,y+6,4,1,paper);
       }else drawMark(x+2,y+1);
       box(x+11,y+10,3,1,red);box(x+3,y+12,10,2);
-    }else if(type==="trash"){
-      panel(x+3,y+3,10,11,0);box(x+1,y+2,14,2);box(x+6,y,4,2,red);
-      for(let i=5;i<=11;i+=3)box(x+i,y+6,1,6);
     }else if(type==="p"){
       mark(projects[+id.slice(2)].icon,x+1,y);
     }else{
@@ -367,7 +377,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     if(!windows.length){tasks=[];return}
     const step=Math.min(26,Math.floor(371/windows.length));
     tasks=windows.map((win,i)=>{
-      const on=win===front,x=3+i*step;
+      const on=win===front,x=ar()?400-3-step-i*step:3+i*step;
       const r={x,y:279,w:step,h:21,fn:()=>on?hide(win):focus(win)};
       if(on)outline(x+1,280,step-2,18);
       if(inside(pointer,r))outline(x+1,280,step-2,18,red);
@@ -375,8 +385,9 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       box(x+(on?3:8),298,step-(on?6:16),2,on?red:ink);
       return r;
     });
-    box(375,282,1,15);
-    tasks.push({x:375,y:279,w:25,h:21,fn:()=>{
+    const dx=ar()?0:375;
+    box(ar()?24:375,282,1,15);
+    tasks.push({x:dx,y:279,w:25,h:21,fn:()=>{
       mail.blur();
       if(active()){
         pauseVideo();
@@ -386,7 +397,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       else windows.forEach(w=>w.hidden=false);
       sound.drop();
     }});
-    outline(380,284,15,11);box(381,285,13,2,red);
+    outline(dx+5,284,15,11);box(dx+6,285,13,2,red);
   }
   function actionHit(rect,action) {
     if(typeof action==="function")return {...rect,fn:action};
@@ -423,15 +434,16 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   function paragraph(str,x,y,width,size=12) {
     wrap(str,width,size,600).forEach((s,i)=>write(s,x,y+i*17,width,size));
   }
-  // My Files: a floppy browser with a path bar, icon and list views, and a status line.
-  const fileKind=entry=>entry.waveform?"audio":
+  // My Files: a 90s file manager. A path bar, a Name / Type / Size list, and a status line.
+  const fileKind=entry=>entry.film?"film":entry.waveform?"audio":
     entry.preview||entry.wallpaper!==undefined||/\.(png|webp|gif|jpe?g|avif)$/i.test(entry.name)?"picture":
     entry.url?"file":"text";
-  const fileLabel=entry=>entry.waveform?entry[state.L]:entry.name;
+  const fileLabel=entry=>entry.film?entry.title:entry.waveform?entry[state.L]:entry.name;
   // Keep numeric filenames and their extensions together in the Arabic layout.
   const displayName=name=>ar()?"\u2066"+name+"\u2069":name;
   function fileType(entry){
     const kind=fileKind(entry);
+    if(kind==="film")return tr("Music video","فيديو موسيقي");
     if(kind==="audio")return tr("Voice note","تسجيل صوتي");
     if(kind==="picture")return tr("Picture","صورة");
     if(kind==="text")return tr("Text","نص");
@@ -439,6 +451,7 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   function fileNote(entry){
     const kind=fileKind(entry);
+    if(kind==="film")return tr("3:07  ·  Music video","٣:٠٧  ·  فيديو موسيقي");
     if(kind==="audio")return entry.subtitle?.[state.L]??fileType(entry);
     if(kind==="text"){
       const count=(entry[state.L]??entry.en??"").length;
@@ -480,7 +493,8 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   function printFrame(context,width,height){
     const pixels=context.getImageData(0,0,width,height);
-    applyPrint(pixels,.66,PHOTO_ALPHA);
+    // A light print, like the work videos: the photo keeps its own colours.
+    applyPrint(pixels,.2,PHOTO_ALPHA);
     context.putImageData(pixels,0,0);
   }
   function drawSquare(entry,pic,x,y,size){
@@ -523,31 +537,45 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     while(t.length&&measure(t+"…",size,weight)>width)t=t.slice(0,-1);
     return t.trimEnd()+"…";
   }
-  // 32-pixel file icons. bg is the colour behind the icon, used for the page's cut corner.
-  function fileIcon(entry,x,y,bg){
-    const kind=fileKind(entry);
-    if(kind==="audio"){
-      panel(x+1,y+6,30,21,1);
-      box(x+4,y+9,24,5,red);
-      outline(x+7,y+16,18,7);
-      box(x+9,y+18,3,3);box(x+20,y+18,3,3);box(x+12,y+19,8,1);
-      box(x+8,y+25,16,1);
-    }else if(kind==="picture"){
-      panel(x-7,y-5,46,46,2);
-      const pic=picture(entry);
-      if(pic?.width&&pic?.height)drawSquare(entry,pic,x-5,y-3,42);
-      else mark("picture",x+9,y+10);
-    }else{
-      panel(x+6,y+1,21,29,1);
-      for(let i=0;i<6;i++)box(x+22+i,y+1+i,6-i,1,bg);
-      line(x+21,y+1,x+26,y+6);box(x+21,y+1,1,6);box(x+21,y+6,6,1);
-      box(x+10,y+9,9,2,red);
-      for(let j=0;j<4;j++)box(x+10,y+14+j*3,j===3?8:13,1);
-      if(kind==="file"){
-        box(x+3,y+19,27,10,red);
-        center(fileType(entry).slice(0,4),x+16,y+27,8,paper);
-      }
+  // Sizes come from the server once, so the list needs no hand-kept numbers.
+  const encoder=new TextEncoder();
+  function fileBytes(entry){
+    if(fileKind(entry)==="text")return encoder.encode(entry[state.L]??entry.en??"").length;
+    if(!entry.url)return null;
+    if(entry.bytes===undefined){
+      entry.bytes=null;
+      fetch(entry.url,{method:"HEAD"}).then(r=>{
+        const n=Number(r.headers.get("content-length"));
+        if(r.ok&&n>0)entry.bytes=n;
+      }).catch(()=>{});
     }
+    return entry.bytes;
+  }
+  function fileSize(entry){
+    const n=fileBytes(entry);
+    if(n==null)return entry.url?"…":"—";
+    if(n<1024)return n+" B";
+    if(n<1048576)return Math.round(n/1024)+" KB";
+    return (n/1048576).toFixed(n<10485760?1:0)+" MB";
+  }
+  // A 120 MB 3½" SuperDisk, so the files really fit on the floppy.
+  const DISK_MB=120;
+  function diskUsed(){
+    let total=0;
+    for(const entry of contents){
+      const n=fileBytes(entry);
+      if(n==null&&entry.url)return null;
+      total+=n??0;
+    }
+    return (total/1048576).toFixed(1)+" / "+DISK_MB+" MB";
+  }
+  function shortType(entry){
+    const kind=fileKind(entry);
+    if(kind==="film")return tr("Film","فيلم");
+    if(kind==="audio")return tr("Voice","صوت");
+    if(kind==="text")return tr("Text","نص");
+    if(kind==="picture")return entry.url?tr("Photo","صورة"):tr("Wallpaper","خلفية");
+    return fileType(entry);
   }
   // A 17-pixel control for the path and status bars; draw(fg) paints its face.
   function chip(win,x,y,width,fn,draw,on=false){
@@ -572,24 +600,13 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       const room=w-44;
       write(displayName(clip(fileLabel(file),room,12)),rtl?x+8:x+34,y+18,room,12,700);
     }else{
-      const left=rtl?x+58:x+6,drive=rtl?x+w-32:x+14;
-      outline(left,y+4,w-64,19);
+      const left=x+6,drive=rtl?x+w-32:x+14;
+      outline(left,y+4,w-12,19);
       box(drive,y+10,18,7);box(drive+3,y+12,12,1,paper);box(drive+13,y+14,4,2,red);
-      write(tr("3½ Floppy (A:)","القرص المرن (A:)"),rtl?left+8:left+35,y+17,w-108,11,700);
-      text("A:\\",rtl?left+8:left+w-72,y+17,{s:11,w:700,a:rtl?"left":"right",dir:"ltr"});
+      write(tr("3½ Floppy (A:)","القرص المرن (A:)"),rtl?left+44:left+35,y+17,w-92,11,700);
+      text("A:\\",rtl?left+8:left+w-20,y+17,{s:11,w:700,a:rtl?"left":"right",dir:"ltr"});
     }
     box(x,y+27,w,1);
-    if(file)return;
-    [["grid",rtl?x+6:x+w-50],["list",rtl?x+28:x+w-28]].forEach(([view,bx])=>{
-      chip(win,bx,y+5,20,()=>{
-        if(win.view===view)return;
-        win.view=view;win.page=0;win.keyboardIndex=undefined;
-        storage("mo-files-view",view);sound.click();
-      },c=>{
-        if(view==="grid")for(let j=0;j<2;j++)for(let i=0;i<2;i++)box(bx+5+i*6,y+9+j*6,4,4,c);
-        else for(let j=0;j<3;j++){box(bx+5,y+9+j*4,2,2,c);box(bx+9,y+9+j*4,6,2,c)}
-      },win.view===view);
-    });
   }
   function filesStatus(win,x,y,w,h,info,page,pages){
     const sy=y+h-21,rtl=ar();
@@ -610,12 +627,15 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       text((page+1)+" / "+pages,mid,sy+14,{s:10,w:700,a:"center",dir:"ltr"});
       chip(win,mid+20,sy+2,18,()=>turn(rtl?-1:1),c=>chevron(mid+29,sy+10,1,c));
     }
+    const used=diskUsed();
     const status=info?displayName(fileLabel(info))+"  ·  "+fileNote(info):
-      tr(contents.length+(contents.length===1?" item":" items"),"عدد الملفات  "+contents.length);
+      tr(contents.length+(contents.length===1?" item":" items"),"عدد الملفات  "+contents.length)+
+      (used?"  ·  "+displayName(used):"");
     write(clip(status,room,10,600),rtl?x+w-8-room:x+8,sy+13,room,10,600);
   }
   function openEntry(entry,change){
     const kind=fileKind(entry);
+    if(kind==="film")return ()=>cinema.ask(entry);
     if(kind==="file")return entry.url;
     return ()=>{
       if(kind==="audio")playFile(entry);
@@ -631,47 +651,69 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       const duration=Number.isFinite(recording.duration)?recording.duration:0;
       const clock=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
       const at=recording.currentTime;
-      center(file.subtitle[state.L],x+w/2,y+48,12);
-      const left=x+Math.floor((w-file.waveform.length*3)/2);
-      const span=file.waveform.length*3;
+      // A classic sound player: a dark display, a seek bar and small transport keys.
+      const rtl=ar(),dx=x+12,dy=y+36,dw=w-24,dh=86;
+      box(dx,dy,dw,dh);
+      box(dx,dy+dh,dw,1,paper);
+      const status=loading||failed?(failed?tr("Unable to play","تعذر التشغيل"):tr("Loading…","جارٍ التحميل")):
+        clock(at)+" / "+(duration?clock(duration):"--:--");
+      text(status,rtl?dx+8:dx+dw-8,dy+14,{s:10,w:700,a:rtl?"left":"right",dir:"ltr",c:paper});
+      const span=file.waveform.length*3,left=x+Math.floor((w-span)/2);
       const progress=duration?at/duration:0;
       file.waveform.forEach((level,i)=>{
-        box(left+i*3,y+87-level,2,2*level+1,i<progress*file.waveform.length?red:ink);
+        box(left+i*3,dy+52-level,2,2*level+1,i<progress*file.waveform.length?red:paper);
       });
-      box(left,y+112,span,1);
-      box(left+Math.round((span-3)*progress),y+109,3,7,red);
-      if(loading||failed)center(failed?tr("Unable to play","تعذر التشغيل"):tr("Loading…","جارٍ التحميل"),x+w/2,y+137);
-      else text(clock(at)+"  /  "+(duration?clock(duration):"--:--"),x+w/2,y+137,{s:11,w:700,a:"center",dir:"ltr"});
-      button(win,ar()?x+11:x+w-112,y+h-29,101,loading?tr("Cancel","إلغاء"):failed?tr("Retry","إعادة المحاولة"):recording.paused?tr("Play","تشغيل"):tr("Pause","إيقاف مؤقت"),toggleFile,true);
-      win.hits.push({x:left,y:y+60,w:span,h:60,fn:p=>{
-        if(p===true)toggleFile();
-        else if(duration)recording.currentTime=duration*clamp((p.x-left)/span,0,1);
-      }});
+      // Seek bar under the display.
+      const sy=y+138,sx=dx+4,sw=dw-8;
+      box(sx,sy,sw,3);box(sx,sy+3,sw,1,paper);
+      box(sx,sy,Math.round(sw*progress),3,red);
+      const knob=sx+Math.round((sw-7)*progress);
+      box(knob,sy-5,7,13,paper);outline(knob,sy-5,7,13);box(knob+3,sy-2,1,7);
+      const seek=p=>{if(duration)recording.currentTime=duration*clamp((p.x-sx-3)/(sw-7),0,1)};
+      win.hits.push({x:dx,y:dy,w:dw,h:dh,fn:p=>p===true?toggleFile():seek(p)});
+      win.hits.push({x:sx-6,y:sy-8,w:sw+12,h:19,scrub:true,fn:p=>p===true?toggleFile():seek(p)});
+      // Bottom bar: what it is on the reading side, the transport on the other.
+      const by=y+h-30;
+      box(x,by,w,1);
+      write(shortType(file)+"  ·  "+displayName(fileSize(file)),rtl?x+w-8-(w-120):x+8,by+18,w-120,10,600);
+      const keys=[
+        [()=>{if(duration)recording.currentTime=0},c=>(k)=>{box(k+7,y+h-21,2,11,c);for(let i=0;i<6;i++)box(k+9+i,y+h-16-i,1,1+2*i,c)}],
+        [toggleFile,c=>(k)=>{
+          if(recording.paused||loading||failed)for(let i=0;i<6;i++)box(k+9+i,y+h-21+i,1,11-2*i,c);
+          else{box(k+7,y+h-21,3,11,c);box(k+13,y+h-21,3,11,c)}
+        }],
+        [()=>{pauseFile();if(duration)recording.currentTime=0},c=>(k)=>box(k+8,y+h-20,9,9,c)],
+      ];
+      let kx=rtl?x+8:x+w-8-keys.length*26+2;
+      keys.forEach(([fn,face],i)=>{
+        const k=kx;
+        chip(win,k,y+h-24,24,fn,c=>face(c)(k),i===1&&!recording.paused);
+        kx+=26;
+      });
       filesHeader(win,x,y,w,file,back);
       return;
     }
     if(file){
       if(fileKind(file)==="picture"){
-        const pic=viewerPicture(file);
-        if(pic?.width&&pic?.height){
-          box(x,y+28,w,h-57);
-          const size=Math.min(w-8,h-65);
-          drawSquare(file,pic,x+Math.round((w-size)/2),y+28+Math.round((h-57-size)/2),size);
-        }else center(pic?.complete?tr("Preview unavailable","المعاينة غير متاحة"):tr("Loading…","جارٍ التحميل"),x+w/2,y+h/2);
-        const bx=ar()?x+10:x+w-129;
-        if(file.url){
-          button(win,bx,y+h-25,119,tr("Open original","فتح الأصل"),file.url,true);
-          const photos=contents.filter(p=>p.url&&fileKind(p)==="picture");
-          const index=photos.indexOf(file),mid=ar()?x+w-60:x+60;
-          if(photos.length>1){
-            for(const d of [-1,1]){
-              const cx=mid+38*d;
-              const next=(index+(ar()?-d:d)+photos.length)%photos.length;
-              chip(win,cx-12,y+h-23,24,()=>change(photos[next]),c=>chevron(cx,y+h-15,d,c));
-            }
-            text((index+1)+" / "+photos.length,mid,y+h-11,{s:11,w:700,a:"center",dir:"ltr"});
-          }
-        }else button(win,bx,y+h-25,119,tr("Set wallpaper","تعيين الخلفية"),()=>{
+        // A classic picture viewer: the photo fitted on the page, with a plain shadow.
+        const pic=viewerPicture(file),stageTop=y+28,stageH=h-58,rtl=ar();
+        const size=Math.min(w-24,stageH-14);
+        const px=x+Math.round((w-size)/2),py=stageTop+Math.round((stageH-size)/2);
+        box(px+2,py+2,size,size);
+        if(pic?.width&&pic?.height)drawSquare(file,pic,px,py,size);
+        else{
+          box(px,py,size,size,paper);
+          center(pic?.complete?tr("Preview unavailable","المعاينة غير متاحة"):tr("Loading…","جارٍ التحميل"),px+size/2,py+size/2+4,11);
+        }
+        outline(px-1,py-1,size+2,size+2);
+        // Bottom bar: what it is on the reading side, the action on the other.
+        const by=y+h-30;
+        box(x,by,w,1);
+        const bx=rtl?x+10:x+w-129;
+        const info=shortType(file)+(file.url?"  ·  "+displayName(fileSize(file)):"");
+        write(clip(info,w-150,10,600),rtl?x+w-8-(w-150):x+8,by+18,w-150,10,600);
+        if(file.url)button(win,bx,y+h-25,119,tr("Open original","فتح الأصل"),file.url,true);
+        else button(win,bx,y+h-25,119,tr("Set wallpaper","تعيين الخلفية"),()=>{
           style=file.wallpaper;storage("mo-wallpaper",String(style));back();
         },true);
       }else{
@@ -682,58 +724,34 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       filesHeader(win,x,y,w,file,back);
       return;
     }
-    const view=win.view??=storage("mo-files-view")==="list"?"list":"grid";
-    const per=view==="grid"?10:Math.floor((h-67)/21), pages=Math.max(1,Math.ceil(contents.length/per));
-    const page=win.page=Math.min(win.page??0,pages-1);
+    const rowH=14,top=y+45,per=Math.floor((h-67)/rowH),pages=Math.max(1,Math.ceil(contents.length/per));
+    const page=win.page=Math.min(win.page??0,pages-1),rtl=ar();
+    // Columns read from the reading side: Name, then Type, then Size.
+    const col=(from,width)=>rtl?{x:x+w-from-width,w:width}:{x:x+from,w:width};
+    const cols=[col(0,w-130),col(w-130,72),col(w-58,58)];
     let info=null;
-    if(view==="list"){
-      text(tr("Name","الاسم"),ar()?x+w-30:x+30,y+40,{s:10,w:700,a:ar()?"right":"left"});
-      text(tr("Kind","النوع"),ar()?x+24:x+w-24,y+40,{s:10,w:700,a:ar()?"left":"right"});
-      box(x,y+44,w,1);
-    }
+    [tr("Name","الاسم"),tr("Type","النوع"),tr("Size","الحجم")].forEach((title,i)=>{
+      const c=cols[i];
+      box(c.x,y+43,c.w,1);
+      if(i)box(rtl?c.x+c.w-1:c.x,y+28,1,16);
+      const end=i===2;
+      text(title,end!==rtl?c.x+c.w-6:c.x+6,y+40,{s:10,w:700,a:end!==rtl?"right":"left"});
+    });
     contents.slice(page*per,page*per+per).forEach((entry,i)=>{
       const action=openEntry(entry,change);
-      if(view==="grid"){
-        const cw=Math.floor(w/5),rh=Math.floor((h-50)/2),col=i%5,row=Math.floor(i/5);
-        const cx=ar()?x+w-(col+1)*cw:x+col*cw,cy=y+29+row*rh;
-        const hit=actionHit({x:cx+2,y:cy,w:cw-4,h:rh-1},action);
-        const hot=active()===win&&(inside(pointer,hit)&&!menu||win.keyboardIndex===win.hits.length);
-        if(hot)info=entry;
-        const ix=cx+Math.floor((cw-32)/2);
-        if(hot)outline(ix-10,cy+3,52,52,red);
-        fileIcon(entry,ix,cy+11,paper);
-        const name=fileLabel(entry),room=cw-6;
-        const size=measure(name,10,700)>room?9:10;
-        let lines=wrap(name,room,size,700);
-        if(lines.length>2)lines=[lines[0],lines.slice(1).join(" ")];
-        lines.slice(0,2).forEach((s,j)=>{
-          const ext=s.match(/\.[a-z0-9]+$/i)?.[0]??"";
-          const shown=ext&&measure(s,size,700)>room?
-            clip(s.slice(0,-ext.length),room-measure(ext,size,700),size)+ext:clip(s,room,size);
-          const lw=Math.min(cw-2,Math.ceil(measure(shown,size,700))+8);
-          if(hot)box(cx+Math.floor((cw-lw)/2),cy+57+j*12,lw,13);
-          center(displayName(shown),cx+cw/2,cy+67+j*12,size,hot?paper:ink);
-        });
-        win.hits.push(hit);
-      }else{
-        const ry=y+45+i*21;
-        const hit=actionHit({x:x+1,y:ry,w:w-2,h:21},action);
-        const hot=active()===win&&(inside(pointer,hit)&&!menu||win.keyboardIndex===win.hits.length);
-        if(hot){info=entry;box(x,ry,w,21)}
-        const fg=hot?paper:ink,kind=fileKind(entry);
-        const photo=kind==="picture"&&picture(entry);
-        if(photo?.width)drawSquare(entry,photo,ar()?x+w-24:x+8,ry+2,16);
-        else mark(kind==="audio"?"audio":kind==="picture"?"picture":"document",ar()?x+w-24:x+10,ry+4,1,fg);
-        const type=fileType(entry),tw=Math.ceil(measure(type,10,600));
-        const room=w-70-tw;
-        write(displayName(clip(fileLabel(entry),room,11)),ar()?x+30+tw+10:x+30,ry+15,room,11,700,fg);
-        text(type,ar()?x+24:x+w-24,ry+15,{s:10,a:ar()?"left":"right",c:fg});
-        const tip=ar()?x+8:x+w-10,d=ar()?1:-1;
-        if(hit.url)arrow(ar()?x+7:x+w-15,ry+7,red);
-        else{line(tip,ry+10,tip+4*d,ry+6,fg);line(tip,ry+10,tip+4*d,ry+14,fg)}
-        for(let k=7;k<w-6;k+=2)box(x+k,ry+20,1,1);
-        win.hits.push(hit);
-      }
+      const ry=top+i*rowH;
+      const hit=actionHit({x:x+1,y:ry,w:w-2,h:rowH},action);
+      const hot=active()===win&&(inside(pointer,hit)&&!menu||win.keyboardIndex===win.hits.length);
+      if(hot){info=entry;box(x+1,ry,w-2,rowH)}
+      const fg=hot?paper:ink,kind=fileKind(entry),[name,type,size]=cols;
+      mark(kind==="film"?"film":kind==="audio"?"audio":kind==="picture"?"picture":"document",
+        rtl?name.x+name.w-20:name.x+6,ry+1,1,fg);
+      const room=name.w-34;
+      write(displayName(clip(fileLabel(entry),room,11)),rtl?name.x+8:name.x+26,ry+11,room,11,700,fg);
+      text(shortType(entry),rtl?type.x+type.w-6:type.x+6,ry+11,{s:10,w:600,a:rtl?"right":"left",c:fg});
+      text(fileSize(entry),rtl?size.x+6:size.x+size.w-6,ry+11,{s:10,w:600,a:rtl?"left":"right",dir:"ltr",c:fg});
+      if(hit.url)arrow(rtl?name.x+name.w-30:name.x+name.w-12,ry+3,hot?paper:red);
+      win.hits.push(hit);
     });
     filesHeader(win,x,y,w,null,back);
     filesStatus(win,x,y,w,h,info,page,pages);
@@ -753,7 +771,8 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     }else{
       // The CRT shader samples the video only where this mask stays visible.
       const stamp=win.frameCallback==null?video.currentTime:win.frameNumber;
-      videoSurface={source:poster?win.poster:video,stamp:poster?0:stamp,x,y,width,height};
+      // Work videos keep their original colours under a faint dot pattern.
+      videoSurface={source:poster?win.poster:video,stamp:poster?0:stamp,x,y,width,height,film:"soft",natural:win.natural};
       ctx.clearRect(x,y,width,height);
       box(x,y,width,height,"rgba(0,0,0,"+VIDEO_ALPHA/255+")");
     }
@@ -792,11 +811,12 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       line(cx,cy,cx,cy+dy*direction*4,color);
     }
     win.hits.push({x,y,w:width,h:height,fn:toggle},play,expand);
-    win.hits.push({x:start,y:controls,w:span,h:21,fn:p=>{
+    win.hits.push({x:start-6,y:controls,w:span+12,h:21,scrub:true,fn:p=>{
       if(p===true)return toggle();
       if(!duration)return;
       win.preview=false;
-      video.currentTime=duration*clamp((p.x-start)/span,0,1);
+      // Match the knob: its centre travels from start+2 to start+span-3.
+      video.currentTime=duration*clamp((p.x-start-2)/(span-5),0,1);
     }});
   }
   function content(win,x,y,w,h,time) {
@@ -840,12 +860,15 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
         box(tx,y+52,tw,1);
         paragraph(copy,tx,y+71,tw);
       }
-      button(win,margin,y+h-29,74,messages.work,()=>{close(win);open("work")});
+      // Only the way out remains: GitHub, plus the landing page when there is one.
       const dest=entry.target==="repo"?"GitHub":entry.target==="store"?tr("Chrome Store","متجر كروم"):tr("Open app","افتح التطبيق");
-      button(win,x+w/2-61,y+h-29,122,dest,entry.url,true);
-      arrow(x+w/2+46,y+h-22,red);
-      button(win,x+w-86,y+h-29,74,tr("Next →","التالي ←"),()=>{
-        close(win);open("p:"+((index+1)%projects.length));
+      const links=entry.site?[[tr("Website","الموقع"),entry.site,false],[dest,entry.url,true]]:[[dest,entry.url,true]];
+      const bw=122,gap=10,total=links.length*bw+(links.length-1)*gap;
+      let bx=x+Math.round((w-total)/2);
+      (ar()?[...links].reverse():links).forEach(([title,url,primary])=>{
+        button(win,bx,y+h-29,bw,title,url,primary);
+        arrow(bx+107,y+h-22,primary?red:ink);
+        bx+=bw+gap;
       });
     } else if(id.startsWith("n:")) {
       const [title,date,copy]=notes[+id.slice(2)][lang];
@@ -857,7 +880,16 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       icon("about",ar()?x+w-43:margin,y+12);
       write(about?tr("Omar Alhami","عمر"):messages.pcTitle,x+53,y+30,w-106,14,700);
       paragraph(about?messages.aboutTxt:messages.pcTxt,margin,y+56,wide);
-      if(about)button(win,margin,y+h-30,98,messages.contact,()=>open("contact"),true);
+      if(about){
+        // The city sits quietly at the foot of the window, after a small red pin.
+        const place=tr("Mecca, Saudi Arabia","مكة، السعودية");
+        for(let i=margin;i<x+w-12;i+=2)box(i,y+h-34,1,1);
+        const pin=ar()?x+w-17:margin;
+        [".rrr.","rr.rr","rr.rr","rrrrr",".rrr.","..r.."].forEach((row,j)=>{
+          for(let i=0;i<5;i++)if(row[i]==="r")box(pin+i,y+h-22+j,1,1,red);
+        });
+        text(place,ar()?pin-4:pin+9,y+h-16,{s:10,w:600,a:ar()?"right":"left"});
+      }
     } else if(id==="mail") {
       write(tr("To  ","إلى  ")+contact.email,margin,y+15,wide,11,700);
       const field=(key,top,height,hint)=>{
@@ -875,11 +907,16 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
       write(mail.feedback,ar()?margin+85:margin,y+h-14,wide-85,10,600);
       button(win,ar()?margin:x+w-91,y+h-29,79,mail.busy?"…":tr("Send","إرسال"),()=>mail.submit(),true);
     } else if(id==="contact") {
-      button(win,margin,y+8,wide,tr("Write to Omar","اكتب لعمر"),()=>open("mail"),true);
-      center(tr("I’ll reply, I promise.","أوعدك أرد عليك."),x+w/2,y+45);
-      text(contact.email,margin,y+69,{s:12,w:700,dir:"ltr"});
+      // A short note, the address with its own Copy, one Write button, then
+      // the profiles as four quiet tiles.
+      write(tr("Say hi","سلّم عليّ"),margin,y+26,wide,14,700);
+      write(tr("I’ll reply, I promise.","أوعدك أرد عليك."),margin,y+43,wide,11);
+      outline(margin,y+53,wide,27);
+      const copyX=ar()?margin+3:x+w-77;
+      const mailX=ar()?x+w-21-measure(contact.email,12,700):margin+9;
+      text(contact.email,mailX,y+71,{s:12,w:700,dir:"ltr",a:"left"});
       const status=win.feedback&&time-win.feedback.time<2000?win.feedback.title:messages.copy;
-      button(win,x+w-92,y+55,80,status,async()=>{
+      button(win,copyX,y+56,62,status,async()=>{
         try {
           await navigator.clipboard.writeText(contact.email);
           win.feedback={time:performance.now(),title:messages.copied};sound.copy();
@@ -888,15 +925,22 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
           win.feedback={time:performance.now(),title:tr("Unavailable","غير متاح")};sound.error();
         }
       });
-      write(messages.elsewhere,margin,y+96,wide,11,700);
-      box(x,y+101,w,1);
-      contact.profiles.forEach(({name,handle,id,url},i)=>{
-        listRow(win,x,y+102+i*31,w,name,handle,i,url,id);
+      button(win,margin,y+87,wide,tr("Write to Omar","اكتب لعمر"),()=>open("mail"),true);
+      const label=messages.elsewhere,half=measure(label,10,700)/2+8;
+      for(let i=margin;i<x+w-12;i+=2)if(Math.abs(i-(x+w/2))>half)box(i,y+126,1,1);
+      center(label,x+w/2,y+130,10);
+      const gap=6,tile=(wide-gap*3)/4;
+      contact.profiles.forEach(({name,id,url},i)=>{
+        const tx=Math.round(ar()?x+w-12-tile-i*(tile+gap):margin+i*(tile+gap)),ty=y+140;
+        const hit=actionHit({x:tx,y:ty,w:Math.round(tile),h:50},url);
+        const hot=active()===win&&inside(pointer,hit)&&!menu;
+        const fg=hot?paper:ink;
+        if(hot)box(tx,ty,Math.round(tile),50);
+        outline(tx,ty,Math.round(tile),50);
+        mark(id,Math.round(tx+tile/2-14),ty+6,2,fg);
+        center(name,tx+tile/2,ty+45,10,fg);
+        win.hits.push(hit);
       });
-    } else if(id==="trash") {
-      icon("trash",margin,y+17);
-      write(messages.trashTxt,x+51,y+33,w-60,12);
-      button(win,x+w-62,y+h-28,50,tr("OK","حسنًا"),()=>{close(win);say("trash")});
     } else if(id==="scratch") {
       drawEditor(win,x,y,w,h-28);
       box(x,y+h-28,w,1);
@@ -913,17 +957,19 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   function drawWindow(win,time) {
     const {x,y,w,h}=win, front=active()===win;
     panel(x,y,w,h,2);
-    miniIcon(win.id,x+4,y+3);
-    if(front)for(let j=4;j<19;j+=3)box(x+23,y+j,w-81,1);
+    // Arabic mirrors the title bar: controls on the left, the app icon on the right.
+    const rtl=ar();
+    miniIcon(win.id,rtl?x+w-20:x+4,y+3);
+    if(front)for(let j=4;j<19;j+=3)box(rtl?x+58:x+23,y+j,w-81,1);
     box(x,y+20,w,1);
     const title=label(win.id), width=Math.ceil(measure(title,11,700))+12;
-    const mid=x+(w-35)/2;
+    const mid=rtl?x+35+(w-35)/2:x+(w-35)/2;
     box(Math.floor(mid-width/2),y+1,width,19,paper);
     center(title,mid,y+14);
     win.chrome=[
-      {x:x+w-19,y,w:19,h:20,fn:()=>close(win)},
-      {x:x+w-57,y,w:19,h:20,fn:()=>hide(win)},
-      {x:x+w-38,y,w:19,h:20,fn:()=>maximize(win)}
+      {x:rtl?x:x+w-19,y,w:19,h:20,fn:()=>close(win)},
+      {x:rtl?x+38:x+w-57,y,w:19,h:20,fn:()=>hide(win)},
+      {x:rtl?x+19:x+w-38,y,w:19,h:20,fn:()=>maximize(win)}
     ];
     win.chrome.forEach((hit,i)=>{
       const left=hit.x+4;
@@ -943,15 +989,20 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   }
   function draw(time) {
     videoSurface=null;
+    if(cinema.watching){videoSurface=cinema.draw(time);return}
     slot=0;
+    veiled=cinema.open;
     desktop();
     for(const win of top().reverse())if(!win.hidden)drawWindow(win,time);
     layout.length=slot;
     if(!windows.some(win=>win.file?.url&&!win.file.waveform))fullPhoto=null;
     taskbar();toolbar();
+    veiled=false;
+    if(cinema.open)cinema.draw(time);
   }
   function down(p) {
     pendingLink=null;
+    if(cinema.open)return cinema.down(p);
     if(menu){
       const item=items.find(r=>inside(p,r));
       menu=false;
@@ -977,6 +1028,8 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     selection=-1;
   }
   function move(p) {
+    if(cinema.open){cinema.drag(p);return cinema.move()}
+    if(scrubbing){scrubbing.fn(p);return}
     if(drag) {
       const w=drag.win;
       w.x=p.x-drag.x;w.y=p.y-drag.y;fit(w);return;
@@ -988,11 +1041,13 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
   function up(released=false){
     const hit=pendingLink;
     pendingLink=null;
+    scrubbing=null;cinema.up();
     if(drag)sound.drop();
     drag=null;
     if(released&&inside(pointer,hit))visit(hit.url);
   }
   function key(event) {
+    if(cinema.open)return cinema.key(event);
     const k=event.key,back=k==="ArrowLeft"||k==="ArrowUp";
     if(menu) {
       if(k==="Escape")menu=false;
@@ -1031,6 +1086,8 @@ export function createOS({ctx,state,strings,projects,notes,contact,pointer,sound
     return false;
   }
   return {toggleVideo,syncVideoSound,eject,pauseFile,toggleFile,draw,boot,down,move,up,open,close,active,key,reset,mailKey,mail,
+    pauseFilm:()=>cinema.pause(),
+    get cinemaOpen(){return cinema.open},get hideCursor(){return cinema.hideCursor},
     get videoSurface(){return videoSurface},
     photoLayer,get photoVersion(){return photoVersion},get menu(){return menu}};
 }

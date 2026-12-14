@@ -31,7 +31,7 @@ async function unavailable(event) {
   load.replaceChildren(panel);
   add("p",error.message==="WebGL 2 unavailable"?tr("WebGL 2 is unavailable.","ويب جي إل ٢ غير متاح."):tr("The 3D desk couldn’t load.","تعذّر تشغيل المكتب ثلاثي الأبعاد."));
   add("button",tr("Retry 3D","إعادة المحاولة")).onclick=()=>location.reload();
-  const {projects,contact,composeMessage}=await import("./portfolio.js?v=1215j");
+  const {projects,contact,composeMessage}=await import("./portfolio.js?v=1217k");
   add("h2",tr("Contact","تواصل"));
   add("p",tr("I’ll reply, I promise.","أوعدك أرد عليك."));
   add("a",contact.email,"mailto:"+contact.email);
@@ -53,5 +53,5 @@ window.addEventListener("wheel", event => {
 window.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && ["+", "=", "-", "0"].includes(event.key)) event.preventDefault();
 });
-if (phone) import("./mobile.js?v=1215s").catch(unavailable);
-else import("./desk.js?v=1215r").catch(unavailable);
+if (phone) import("./mobile.js?v=1216y").catch(unavailable);
+else import("./desk.js?v=1218a").catch(unavailable);

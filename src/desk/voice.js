@@ -1,4 +1,4 @@
-import { timings } from "../../assets/audio/timings.js?v=1215g";
+import { timings } from "../../assets/audio/timings.js?v=1218a";
 
 
 // The listener and mouth move together. Keep the direct path centered and
@@ -58,7 +58,8 @@ export function createDeskVoice(ctx,master) {
   function load(key){
     if(!cache.has(key)){
       const url=new URL("../../assets/audio/"+key+".mp3",import.meta.url);
-      url.search=(key.endsWith("-notes") || key.endsWith("-contact"))?"?v=1215g":key.startsWith("ar-")?"?v=1215e":key==="en-corny"?"?v=1214m":key==="en-idle"?"?v=1212v":key.startsWith("en-")?"?v=1212r":"?v=1212s";
+      url.search=/-(glasses|film)/.test(key)?"?v=1217m":key.endsWith("-p5")?"?v=1217l":
+        (key.endsWith("-notes") || key.endsWith("-contact"))?"?v=1215g":key.startsWith("ar-")?"?v=1215e":key==="en-corny"?"?v=1214m":key==="en-idle"?"?v=1212v":key.startsWith("en-")?"?v=1212r":"?v=1212s";
       const buffer=fetch(url).then(r=>{
         if(!r.ok)throw Error("Missing voice clip "+key);
         return r.arrayBuffer();
@@ -173,7 +174,7 @@ export function createDeskVoice(ctx,master) {
       };
       // Follow the audio clock even when the renderer misses a frame.
       line.advance=()=>{
-        const ms=(ctx.currentTime-start)*1000+55;
+        const ms=((ctx.currentTime-start)*1000+55)*2**(source.detune.value/1200);
         if(times){
           while(line.shown<times.length&&times[line.shown]<=ms)line.shown++;
         }else{

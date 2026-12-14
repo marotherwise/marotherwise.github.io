@@ -28,7 +28,7 @@ html.mobile {
   letter-spacing:0;
 }
 .mobile #top .brand {margin-right:auto;font-size:17px;letter-spacing:-.7px;gap:2px;font-weight:700}
-.brand canvas {width:20px;image-rendering:pixelated}
+.brand canvas {width:24px;image-rendering:pixelated}
 .mobile #top time {font:700 14px monospace}
 .mobile #top #lang {border-left:1px solid;padding-left:12px;font-size:14px}
 .mobile :focus-visible {outline:3px solid var(--red);outline-offset:2px}
@@ -64,6 +64,8 @@ html.mobile {
 #mobile h1 {margin:0;font-size:clamp(31px,9vw,44px);line-height:1.18;letter-spacing:-.055em}
 #mobile[dir=rtl] h1 {letter-spacing:0}
 .tagline {display:block;color:var(--red);font-size:14px;margin-top:4px}
+.place {display:flex;align-items:center;gap:5px;margin:-4px 0 18px;font-size:12px;font-weight:600;opacity:.7}
+.place canvas {width:16px;image-rendering:pixelated}
 #mobile p {margin:14px 0}
 #mobile[dir=rtl] p {font-size:16px;line-height:1.75}
 #mobile .note {
@@ -82,6 +84,9 @@ html.mobile {
 #mobile summary+p {margin-top:0}
 #mobile small {display:block;font-size:13px;color:#505549}
 #mobile .action {display:block;background:var(--ink);color:var(--paper);border:0;width:100%;text-align:center;text-decoration:none;font-weight:600;padding:12px;margin-bottom:14px}
+#mobile .actions {display:flex;gap:8px;margin-bottom:14px}
+#mobile .actions .action {flex:1;margin-bottom:0}
+#mobile .action.alt {background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 #mobile video,#mobile audio[controls] {width:100%;display:block;margin:12px 0 18px}
 #mobile video {aspect-ratio:16/9;background:black}
 .gallery {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
