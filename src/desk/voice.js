@@ -58,7 +58,7 @@ export function createDeskVoice(ctx,master) {
   function load(key){
     if(!cache.has(key)){
       const url=new URL("../../assets/audio/"+key+".mp3",import.meta.url);
-      url.search=/-(glasses|film)/.test(key)?"?v=1217m":key.endsWith("-p5")?"?v=1217l":
+      url.search=/-(glasses|film)/.test(key)?"?v=1217m":key.endsWith("-p5")?"?v=1217l":key==="ar-mug"?"?v=1218c":
         (key.endsWith("-notes") || key.endsWith("-contact"))?"?v=1215g":key.startsWith("ar-")?"?v=1215e":key==="en-corny"?"?v=1214m":key==="en-idle"?"?v=1212v":key.startsWith("en-")?"?v=1212r":"?v=1212s";
       const buffer=fetch(url).then(r=>{
         if(!r.ok)throw Error("Missing voice clip "+key);

@@ -4,7 +4,7 @@
 import { createAfterglow, roomLight } from "./desk/afterglow.js?v=1216w";
 import { createInputAudio } from "./desk/input-audio.js";
 import { createMachineAudio } from "./desk/room.js?v=1212x";
-import { createDeskVoice } from "./desk/voice.js?v=1218a";
+import { createDeskVoice } from "./desk/voice.js?v=1218c";
 import { atMark, stampMark } from "./mark.js?v=1216w";
 import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
 import { applyPrint, threshold } from "./desk/print.js";
@@ -279,7 +279,7 @@ var voiceLines = {
   },
   mug: {
     en: "I wonder if it's still warm.",
-    ar: "يارب القهوة للحين دافية.",
+    ar: "يارب تكون للحين دافية.",
   },
   emptyCup: {
     en: "That's it? I just filled this thing.",
@@ -804,8 +804,9 @@ var SHORT_LINES = {
 };
 var lineReadTime = (i) => Math.max(1300, Math.min(2600, 500 + i * 30));
 var lineHoldTime = (i) => Math.max(2800, i * 55);
+// Each line plays once per language, so switching language hears it again once.
 function spokenKey(id) {
-  return id === "keys" || id === "copied" || /^p\d+$/.test(id) ? state.L + "-" + id : id;
+  return state.L + "-" + id;
 }
 function say(id) {
   const line = voiceLines[id];
@@ -3126,7 +3127,7 @@ function frame(i) {
   const { pose: idlePose, action } = idleMotion.update(i, t, available, {
     free: !currentLine && !lineQueue.length && !coffee.drinking && i >= nextLineAt,
     motion: atDesk,
-    voice: !spokenLines.idle,
+    voice: !spokenLines[spokenKey("idle")],
     sound: soundReady && stage === 1,
     coffee: coffee.canSip,
   });
