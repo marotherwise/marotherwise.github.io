@@ -9,13 +9,14 @@ import { atMark, stampMark } from "./mark.js?v=1216w";
 import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
 import { applyPrint, threshold } from "./desk/print.js";
 import { drawProject } from "./models/project-models.js?v=1216w";
-import { createDeskAssets } from "./desk/assets.js?v=1216w";
+import { createDeskAssets } from "./desk/assets.js?v=1218zr";
 import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1216w";
 import { keyboardLayout } from "./desk/input.js";
-import { createHands } from "./desk/hands.js?v=1216w";
+import { createHands } from "./desk/hands.js?v=1218zr";
 import { createIdleMotion } from "./desk/idle.js?v=1215o";
 import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
 import { createGlasses } from "./desk/glasses.js?v=1216w";
+import { createButtonPress } from "./desk/press.js?v=1218zr";
 import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
 import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1217k";
 import {
@@ -1009,12 +1010,6 @@ function setPower(i) {
     deskUI.reset();
   }
 }
-function restart() {
-  deskUI.reset();
-  setMode("boot");
-  sfx.crt();
-  say("power");
-}
 document.documentElement.lang = state.L;
 document.documentElement.dir = "ltr";
 function drawScreen(i) {
@@ -1604,7 +1599,7 @@ var lamp = new Group();
 scene.add(lamp);
 const LAMP_POS = vec3(4.47, 2.35, 8.3);
 lamp.position.copy(LAMP_POS);
-const { bulb: lampBulb, liner: lampLiner, source: lampSource } = studio.lamp(lamp);
+const { bulb: lampBulb, liner: lampLiner, button: lampButton, source: lampSource } = studio.lamp(lamp);
 var floppyRig = new Group();
 scene.add(floppyRig);
 var FLOPPY_REST = {
@@ -1638,11 +1633,28 @@ const glassesMotion = createGlasses(glasses, camera, {
 });
 setScreenScale(state.clear ? 2 : 1);
 function toggleClear() {
-  if (floppyBusy() || gift) return;
+  if (floppyBusy() || gift || pressBusy()) return;
   if (glassesMotion.begin(performance.now())) sfx.click();
 }
 const floppyBusy = () => !floppy.onDesk && !floppy.mounted;
 [powerButton, powerLed].forEach((i) => (i.userData.kind = "power"));
+const powerPress = createButtonPress(powerButton, { push: [0, 0, 1], sink: [0, 0, -0.021] });
+// The lamp's switch sits on top of its base: the finger presses down on it.
+const lampPress = createButtonPress(lampButton, { push: [0, -1, 0], sink: [0, -0.02, 0], face: 0.03, pace: 1.18 });
+const pressBusy = () => powerPress.busy || lampPress.busy;
+function toggleLamp() {
+  lampOn = !lampOn;
+  sfx.lamp();
+  say("lamp");
+}
+// The button toggles: off or shutting down turns it on, on shuts it down.
+function togglePower() {
+  sfx.power();
+  if (state.mode === "off" || state.mode === "shutdown") {
+    setPower(true);
+    say("power");
+  } else shutDown();
+}
 var fadeMaterials = [];
 computer.traverse((i) => {
   if (i.isMesh && i !== screenMesh && i !== screenSheen && i !== screenGlass && i !== note) {
@@ -2148,6 +2160,7 @@ const hands = createHands(handsRig, caps, studio.cuffMaterial, {
   Vector: Vector3,
   Quaternion: Quaternion,
 });
+
 const layer = {
   ArrowUp: "KeyI",
   ArrowLeft: "KeyJ",
@@ -2589,18 +2602,20 @@ function useObject(i) {
     gift = { start: performance.now(), phase: 0, point: strapStart.clone(), leaving: false };
   } else if (i === "mug") coffee.begin(performance.now());
   else if (i === "lamp") {
-    lampOn = !lampOn;
-    sfx.lamp();
-    say("lamp");
+    // The left hand presses the switch when it is free; otherwise the click does.
+    if (pressBusy()) return;
+    const handFree = handsRig.visible && !floppyBusy() && !glassesMotion.busy && !gift;
+    if (!handFree || !lampPress.begin(performance.now(), toggleLamp)) toggleLamp();
   } else if (i === "floppy") {
-    if (!glassesMotion.busy) floppy.begin(performance.now());
+    if (!glassesMotion.busy && !pressBusy()) floppy.begin(performance.now());
   }
   else if (i === "glasses") toggleClear();
   else if (i === "eject") deskUI.eject();
   else if (i === "power") {
-    sfx.power();
-    if (state.mode === "off" || state.mode === "shutdown") setPower(true);
-    else restart();
+    // The left hand presses it when it is free; otherwise the click does.
+    if (pressBusy()) return;
+    const handFree = handsRig.visible && !floppyBusy() && !glassesMotion.busy && !gift;
+    if (!handFree || !powerPress.begin(performance.now(), togglePower)) togglePower();
   } else if (i === "portrait") {
     inspected = portrait;
     inspectTarget = inspectTarget ? 0 : 1;
@@ -3118,7 +3133,7 @@ function frame(i) {
   handsRig.visible = o > 0.001;
   handsRig.position.set(0, -3.2 * (1 - o), -2.2 * (1 - o));
   coffeePhase = coffee.update(i);
-  const diskPose = floppy.update(i) || glassesPose;
+  const diskPose = floppy.update(i) || glassesPose || powerPress.update(i) || lampPress.update(i);
   const available = stage > 0 && !glide && state.mode === "desk" &&
     !document.hidden && document.hasFocus() && !listening && !gift && !inspectTarget &&
     !diskPose && !mouseHeld && !pressHit && !held.size && !taps.size && !mouseMotion.busy;

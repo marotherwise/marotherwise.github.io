@@ -414,6 +414,22 @@ export function createHands(parent,caps,cuffMaterial,{
     // The cloth leaves the wrist along the forearm stub of the skin, bends
     // over the desk edge toward an elbow and continues down beyond the near
     // field of both the wide and the portrait camera.
+    // Desk top and front edge: the sleeve may not sink through them.
+    // The floor sits .2 above the point the sleeve may reach, the top
+    // less the depth the resting arm already lies at; soft() gives that
+    // .2 back once a lift is under way.
+    const deskFloor=2.48, deskEdge=2.2;
+    // Depth below the floor with a quadratic start .4 wide: the sleeve
+    // sweeps down at about 6 units/s, and a narrower start bent it at
+    // 6^2/width, 450 units/s^2 at .08.
+    const soft=d=>d<.4?d*d/.8:d-.2;
+    // Behind the front edge the floor falls away steeply, a rounded corner
+    // the sleeve drapes over. The rounding is .6 wide: sleeve points cross
+    // it at about 4 units/s, and a .1 corner bent them at 480 units/s^2.
+    const floorAt=z=>{
+      const u=deskEdge-z;
+      return deskFloor-3*(u<=0?0:u<.6?u*u/1.2:u-.3);
+    };
     function forearm(wrist,back,across) {
       const elbow=v(sign*2.27+wrist.x*.32,2.94+.29*(wrist.y-3),1.18);
       const pull=wrist.clone().addScaledVector(back,.8).lerp(elbow,.14);
@@ -430,10 +446,41 @@ export function createHands(parent,caps,cuffMaterial,{
         width.addScaledVector(axis,-width.dot(axis)).normalize();
         height.crossVectors(axis,width).normalize();
       }
+      const sleeve=t=>.285+.155*smooth((t-.095)*4.2)+.062*Math.sin(t*4.2);
+      // On a far reach the shoulder pulls the middle of the curve down
+      // through the desk. Lift any row that sinks below the top, so the
+      // sleeve drapes over the front edge.
+      const sink=[];
       for(let j=0;j<armRows;j++) {
         const t=1-.906*j/(armRows-1);
         point(t);
-        const size=.285+.155*smooth((t-.095)*4.2)+.062*Math.sin(t*4.2);
+        const r=sleeve(t)+.03;
+        // A soft onset and a 6-norm in place of max keep the depth free of
+        // kinks; a hard max popped the sleeve at 485 units/s^2.
+        let deepest=0;
+        for(let i=0;i<around;i++) {
+          const a=2*pi*i/around, x=r*Math.cos(a), y=r*.884*Math.sin(a);
+          const z=c.z+width.z*x+height.z*y;
+          const under=floorAt(z)-(c.y+width.y*x+height.y*y);
+          if(under>0)deepest+=soft(under)**6;
+        }
+        sink.push([t,deepest**(1/6)]);
+      }
+      // Each row rises by its own depth, which soft() keeps smooth along the
+      // sleeve. Spreading the deepest row over its neighbours made the lift
+      // hop from row to row as the sag travelled down the arm.
+      const lift=t=>{
+        for(let j=1;j<sink.length;j++) {
+          const [k,d]=sink[j], [h,e]=sink[j-1];
+          if(t>=k)return e+(d-e)*(t-h)/(k-h);
+        }
+        return sink[sink.length-1][1];
+      };
+      for(let j=0;j<armRows;j++) {
+        const t=1-.906*j/(armRows-1);
+        point(t);
+        c.y+=lift(t);
+        const size=sleeve(t);
         for(let i=0;i<around;i++) {
           const a=2*pi*i/around;
           const r=size+.012*Math.cos(9*a+5*t)+.017*Math.cos(45*t+a*2);
@@ -443,7 +490,7 @@ export function createHands(parent,caps,cuffMaterial,{
       const ribbing=[[.15,.27],[.149,.384],[.136,.402],[.122,.404],[.085,.4],
         [.048,.385],[.016,.374],[.004,.368],[-.002,.346],[0,.198]];
       for(let j=0;j<ribbing.length;j++) {
-        const [t,r]=ribbing[j];point(t);
+        const [t,r]=ribbing[j];point(t);c.y+=lift(t);
         for(let i=0;i<=around;i++) {
           const a=2*pi*i/around;
           band.set(j*(around+1)+i,c,width,r*Math.cos(a),height,r*.846*Math.sin(a));
@@ -470,16 +517,20 @@ export function createHands(parent,caps,cuffMaterial,{
         :world(.23,.65+.14*(1-grip),-.48);
       const pushPoint=world(0,0,-.47).lerp(button,press);
       const turn=diskTurn.clone().multiply(orient(-.04,-.12,.03));
-      const pressing=orient(-.53,-.08,.29);
+      // An object may bring its own pressing turn, such as a hand on its side.
+      const pressing=p.pressing?orient(...p.pressing):orient(-.53,-.08,.29);
       // At the latch the finger is nearly extended, where the pad solver
       // becomes ill-conditioned. Set its curl and seat the actual skin
       // against the back edge, moving the wrist with the fingertip.
-      const angles=[[.13,-.10,-.56],[.32,-.05,.39],[.43,-.08,.5],
+      // An object may bring its own finger set, such as a fist behind a
+      // pointing index for the power button.
+      const angles=p.angles||[[.13,-.10,-.56],[.32,-.05,.39],[.43,-.08,.5],
         [.53,-.19,.68],[.38,.22,-.29]];
       if(point){
         const index=digits[0];
         pose(index,angles[0],.55,0);
-        const direction=Z.clone().applyQuaternion(pressing.clone().invert());
+        // The press runs along +Z unless the object names its own direction.
+        const direction=(p.direction?v(...p.direction):Z.clone()).applyQuaternion(pressing.clone().invert());
         const tip=v();
         let depth=-Infinity;
         for(const i of index.distal){
@@ -547,6 +598,10 @@ export function createHands(parent,caps,cuffMaterial,{
         center.y+=air*.48;
       }
       const grip=disk&&diskGrip(disk);
+      // A hand that brings its own finger set (the power button) carries
+      // the typing shape in palm space while it travels and blends the
+      // angles over. Aiming the fingers at far pads mid-reach snapped them.
+      const carry=grip&&disk.angles?{center:center.clone(),inverse:rotation.clone().invert()}:null;
       if(grip){
         rotation.slerp(grip.turn,disk.reach);
         center.lerp(grip.palm,disk.reach).add(grip.lift);
@@ -617,7 +672,12 @@ export function createHands(parent,caps,cuffMaterial,{
           contact.y+=air*.54;
           follow+=((thumb?.3:.78)-follow)*ease;
         }
-        if(grip){
+        // Carried fingers keep their typing targets in palm space. A target
+        // left on the keys, or on far pads, is out of reach mid-trip and
+        // snaps the finger. The thumb keeps its resting hold below.
+        const local=carry&&contact.clone().sub(carry.center).applyQuaternion(carry.inverse);
+        if(carry)normal.applyQuaternion(carry.inverse).applyQuaternion(rotation);
+        else if(grip){
           const pad=grip.pad(i);
           contact.lerp(pad.contact,disk.reach).add(grip.lift);
           // Nearly opposite normals would pass through zero and flip the pad.
@@ -638,7 +698,7 @@ export function createHands(parent,caps,cuffMaterial,{
         // joint behind the pad, instead of hanging toward the mat.
         const guide=thumb&&mix<1?{world:mouse.clone().add(v(.412,.171,-.214)),
           joint:2,weight:.6*(1-mix)*(1-reach),point:v()}:null;
-        goals.push({contact,normal:normal.applyQuaternion(inverse),follow,guide,
+        goals.push({contact,local,normal:normal.applyQuaternion(inverse),follow,guide,
           carried:thumb?carried:null,hold:thumb?resting*mix*(1-reach)*free:0,
           weight:i===0&&touch?touch:(1-idle)*(thumb?.35:1)*mix*(1-reach)*free});
       }
@@ -650,8 +710,9 @@ export function createHands(parent,caps,cuffMaterial,{
         miss.set(0,0,0);
         let total=0;
         for(let i=0;i<5;i++) {
-          const d=digits[i], {contact,normal:n,follow,weight,guide,carried,hold}=goals[i];
-          target.copy(contact).sub(center).applyQuaternion(inverse);
+          const d=digits[i], {contact,local,normal:n,follow,weight,guide,carried,hold}=goals[i];
+          if(local)target.copy(local);
+          else target.copy(contact).sub(center).applyQuaternion(inverse);
           if(hold)target.lerp(carried,hold);
           if(guide)guide.point.copy(guide.world).sub(center).applyQuaternion(inverse);
           const plane=target.dot(n);
@@ -662,8 +723,10 @@ export function createHands(parent,caps,cuffMaterial,{
             if(Math.abs(gap)<.0005)break;
             target.addScaledVector(n,-gap);
           }
-          miss.addScaledVector(target.sub(padCenter),weight);
-          total+=weight;
+          // Carried fingers travel with the palm and never pull it.
+          const pull=local?0:weight;
+          miss.addScaledVector(target.sub(padCenter),pull);
+          total+=pull;
         }
         if(!total||miss.lengthSq()<total*total*1e-4)break;
         center.add(miss.multiplyScalar(1/total).applyQuaternion(rotation));

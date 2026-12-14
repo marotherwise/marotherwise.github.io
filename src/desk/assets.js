@@ -201,7 +201,7 @@ export function createDeskAssets({
     turn(arm,alloy,[[0,0],[.61,0],[.664,.038],[.665,.08],[.645,.118],[.59,.154],[.4,.2],[.23,.218],[0,.22]],0,0,0,true);
     turn(arm,steel,[[.666,.05],[.666,.072]]);
     turn(arm,rubber,[[.234,.2],[.22,.232],[.12,.255],[.121,.41]]);
-    strut(arm,enamel,v(.31,.198,-.216),v(.31,.258,-.216),.073);
+    const button=strut(arm,enamel,v(-.28,.172,-.38),v(-.28,.236,-.38),.073);
     for(const [a,b] of [[foot,elbow],[elbow,neck]]) {
       const normal=v(a.y-b.y,b.x-a.x,0).normalize();
       for(const sign of [-1,1]) {
@@ -243,7 +243,7 @@ export function createDeskAssets({
     arm.userData.head=shade;
     batch(arm,[bulb,shade]);
     arm.children.forEach(o=>o.userData.kind='lamp');
-    return {bulb,liner,source:arm.position.clone().add(along(1.424))};
+    return {bulb,liner,button,source:arm.position.clone().add(along(1.424))};
   }
 
   function cup(mug) {
