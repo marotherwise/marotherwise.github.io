@@ -27,14 +27,16 @@ const ease = x => {
 // button travels when fully pressed, in its own coordinates. pressing:
 // the hand's turn at the button, [yaw, roll, pitch]. face: how far the
 // pressed face sits in front of the button's centre. pace: stretches every
-// time above, for a button the hand travels further to reach.
-export function createButtonPress(button, { push, sink, pressing = LEVEL, face = .022, pace = 1 }) {
+// time above, for a button the hand travels further to reach. bend: when
+// given, the hand hovers this high over the button and only the index
+// finger snaps down, its [knuckle, spread, middle joint] bent by bend.
+export function createButtonPress(button, { push, sink, pressing = LEVEL, face = .022, pace = 1, bend = null, hover = .06 }) {
   const rest = button.position.clone();
   const anchor = button.getWorldPosition(button.position.clone());
   const along = (v, d) => v.set(v.x + push[0] * d, v.y + push[1] * d, v.z + push[2] * d);
   // press stays 1: the hand blends from its typing shape to the pointing
   // fist with reach alone, so the fingers change no faster than it moves.
-  const pose = { anchor, button: anchor.clone(), reach: 0, grip: 0, push: 0, press: 1, yaw: 0, tilt: 0, roll: 0, angles: POINT, pressing, direction: push };
+  const pose = { anchor, button: anchor.clone(), reach: 0, grip: 0, push: 0, press: 1, yaw: 0, tilt: 0, roll: 0, angles: POINT, pressing, direction: push, tap: 0, bend };
   let action = null;
 
   // fire runs once, when the button bottoms out.
@@ -54,7 +56,10 @@ export function createButtonPress(button, { push, sink, pressing = LEVEL, face =
     pose.reach = ramp(0, REACH) - ramp(BACK, END);
     // Only the fingertip travels for the click itself.
     const poke = ramp(REACH - .1, DOWN) - ramp(DOWN + .04, UP);
-    along(pose.button, -(face + .1 * (1 - poke)));
+    if (bend) {
+      along(pose.button, -(face + hover));
+      pose.tap = poke;
+    } else along(pose.button, -(face + .1 * (1 - poke)));
     const depth = ramp(DOWN - .05, DOWN) - ramp(DOWN + .04, UP - .04);
     button.position.set(rest.x + sink[0] * depth, rest.y + sink[1] * depth, rest.z + sink[2] * depth);
     if (t >= DOWN && action.fire) {

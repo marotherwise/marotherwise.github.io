@@ -566,7 +566,10 @@ export function createHands(parent,caps,cuffMaterial,{
         const normal=v(side,side?0:1,0).applyQuaternion(diskTurn);
         return {contact,normal};
       }
-      return {palm,turn,lift,pad,angles,point};
+      // A tap bends only the index finger after the hand is placed, so the
+      // palm holds still while the fingertip snaps down.
+      const tapped=p.tap?angles.map((a,f)=>f?a:a.map((x,k)=>x+p.tap*p.bend[k])):angles;
+      return {palm,turn,lift,pad,angles:tapped,point};
     }
 
     function draw(mix,mouse,pads,rolling,cup,frame,disk,cover,idlePose,gift) {

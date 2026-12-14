@@ -9,14 +9,14 @@ import { atMark, stampMark } from "./mark.js?v=1216w";
 import { createOS, PHOTO_ALPHA, VIDEO_ALPHA } from "./desk/os.js?v=1218a";
 import { applyPrint, threshold } from "./desk/print.js";
 import { drawProject } from "./models/project-models.js?v=1216w";
-import { createDeskAssets } from "./desk/assets.js?v=1218zr";
+import { createDeskAssets } from "./desk/assets.js?v=1218zu";
 import { buildMouse, createMouseMotion } from "./desk/mouse.js?v=1216w";
 import { keyboardLayout } from "./desk/input.js";
-import { createHands } from "./desk/hands.js?v=1218zr";
+import { createHands } from "./desk/hands.js?v=1218zu";
 import { createIdleMotion } from "./desk/idle.js?v=1215o";
 import { createDiskAudio, createFloppy } from "./desk/floppy.js?v=1212w";
 import { createGlasses } from "./desk/glasses.js?v=1216w";
-import { createButtonPress } from "./desk/press.js?v=1218zr";
+import { createButtonPress } from "./desk/press.js?v=1218zu";
 import { createCoffee, createCoffeeAudio } from "./desk/coffee.js?v=1215k";
 import { contact, projects, registerDeskLanguage } from "./portfolio.js?v=1217k";
 import {
@@ -1640,7 +1640,7 @@ const floppyBusy = () => !floppy.onDesk && !floppy.mounted;
 [powerButton, powerLed].forEach((i) => (i.userData.kind = "power"));
 const powerPress = createButtonPress(powerButton, { push: [0, 0, 1], sink: [0, 0, -0.021] });
 // The lamp's switch sits on top of its base: the finger presses down on it.
-const lampPress = createButtonPress(lampButton, { push: [0, -1, 0], sink: [0, -0.02, 0], face: 0.03, pace: 1.18 });
+const lampPress = createButtonPress(lampButton, { push: [0, -1, 0], sink: [0, -0.02, 0], face: 0.03, pace: 1.18, bend: [0.075, 0, 0.055] });
 const pressBusy = () => powerPress.busy || lampPress.busy;
 function toggleLamp() {
   lampOn = !lampOn;
